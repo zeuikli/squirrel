@@ -13,34 +13,69 @@
 import SwiftUI
 import WebKit
 
-@MainActor
 final class ChatGPTLiveProtocolLog {
   static let shared = ChatGPTLiveProtocolLog()
   let url: URL
+
+  private let queue = DispatchQueue(label: "org.squirrel.gpt-live-protocol-log",
+                                     qos: .utility)
+  private var bufferedData = Data()
+  private var flushScheduled = false
+  private let bufferLimit = 16 * 1024
 
   private init() {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("Squirrel", isDirectory: true)
     try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
     url = base.appendingPathComponent("squirrel-gpt-live.log")
+    if FileManager.default.fileExists(atPath: url.path) {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
   }
 
   func write(_ message: String) {
     let formatter = ISO8601DateFormatter()
     let line = "\(formatter.string(from: Date())) \(message)\n"
     guard let data = line.data(using: .utf8) else { return }
+    queue.async { [weak self] in
+      guard let self else { return }
+      bufferedData.append(data)
+      if bufferedData.count >= bufferLimit {
+        flushLocked()
+      } else {
+        scheduleFlushLocked()
+      }
+    }
+  }
+
+  private func scheduleFlushLocked() {
+    guard !flushScheduled else { return }
+    flushScheduled = true
+    queue.asyncAfter(deadline: .now() + 0.20) { [weak self] in
+      guard let self else { return }
+      flushScheduled = false
+      flushLocked()
+    }
+  }
+
+  private func flushLocked() {
+    guard !bufferedData.isEmpty else { return }
     if !FileManager.default.fileExists(atPath: url.path) {
-      FileManager.default.createFile(atPath: url.path, contents: data)
-      try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-      return
+      FileManager.default.createFile(atPath: url.path, contents: nil)
     }
     try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-    guard let handle = try? FileHandle(forWritingTo: url) else { return }
-    defer { try? handle.close() }
+    guard let handle = try? FileHandle(forWritingTo: url) else {
+      scheduleFlushLocked()
+      return
+    }
     do {
       try handle.seekToEnd()
-      try handle.write(contentsOf: data)
-    } catch { }
+      try handle.write(contentsOf: bufferedData)
+      bufferedData.removeAll(keepingCapacity: true)
+    } catch {
+      scheduleFlushLocked()
+    }
+    try? handle.close()
   }
 
   /// Page-world messages are untrusted even when they originated from our
@@ -146,6 +181,7 @@ struct ChatGPTLoginView: NSViewRepresentable {
   final class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     weak var monitor: ChatGPTLiveMonitor?
     var handledStartVoiceRequest = 0
+    var appliedConfigurationScript: String?
 
     init(monitor: ChatGPTLiveMonitor?) {
       self.monitor = monitor
@@ -225,6 +261,24 @@ struct ChatGPTLoginView: NSViewRepresentable {
       }
       decisionHandler(.allow)
     }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+      // The atDocumentStart script belongs to the previous document.  Clear
+      // the snapshot so didFinish/updateNSView always reapplies current local
+      // settings after a reload instead of mistaking the old injected value
+      // for the new page state.
+      appliedConfigurationScript = nil
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+      guard monitor != nil else { return }
+      appliedConfigurationScript = nil
+      let script = ChatGPTLoginView.liveConfigurationScript(
+        settings: VoiceConfig.load(config: NSApp.squirrelAppDelegate.config),
+        surface: "web_test")
+      appliedConfigurationScript = script
+      webView.evaluateJavaScript(script)
+    }
   }
 
   func makeCoordinator() -> Coordinator { Coordinator(monitor: liveMonitor) }
@@ -234,10 +288,12 @@ struct ChatGPTLoginView: NSViewRepresentable {
     cfg.websiteDataStore = ChatGPTBridge.sessionDataStore()
     if liveMonitor != nil {
       cfg.userContentController.add(context.coordinator, name: "squirrelLive")
+      let configurationScript = Self.liveConfigurationScript(
+        settings: VoiceConfig.load(config: NSApp.squirrelAppDelegate.config),
+        surface: "web_test")
+      context.coordinator.appliedConfigurationScript = configurationScript
       cfg.userContentController.addUserScript(WKUserScript(
-        source: Self.liveConfigurationScript(
-          settings: VoiceConfig.load(config: NSApp.squirrelAppDelegate.config),
-          surface: "web_test"),
+        source: configurationScript,
         injectionTime: .atDocumentStart,
         forMainFrameOnly: true))
       cfg.userContentController.addUserScript(WKUserScript(
@@ -266,10 +322,15 @@ struct ChatGPTLoginView: NSViewRepresentable {
   func updateNSView(_ nsView: WKWebView, context: Context) {
     if liveMonitor != nil {
       // Settings can change while the diagnostic window remains open. Refresh
-      // only the fixed local config object; no page credential/state is read.
-      nsView.evaluateJavaScript(Self.liveConfigurationScript(
+      // only when the fixed local snapshot changes; SwiftUI may call this for
+      // unrelated renders many times per second.
+      let configurationScript = Self.liveConfigurationScript(
         settings: VoiceConfig.load(config: NSApp.squirrelAppDelegate.config),
-        surface: "web_test"))
+        surface: "web_test")
+      if context.coordinator.appliedConfigurationScript != configurationScript {
+        context.coordinator.appliedConfigurationScript = configurationScript
+        nsView.evaluateJavaScript(configurationScript)
+      }
     }
     guard let monitor = liveMonitor,
           monitor.startVoiceRequest > context.coordinator.handledStartVoiceRequest else { return }
@@ -334,8 +395,33 @@ struct ChatGPTLoginView: NSViewRepresentable {
   (() => {
     if (window.__squirrelLiveInstalled) return;
     window.__squirrelLiveInstalled = true;
-    const send = (kind, value) => {
+    const post = (kind, value) => {
       try { window.webkit.messageHandlers.squirrelLive.postMessage({kind, value: String(value || '')}); } catch (_) {}
+    };
+    // DataChannel heartbeats can arrive many times per second. Coalesce only
+    // the diagnostic event stream; state transitions, transcripts and protocol
+    // metadata remain lossless and immediate.
+    let pendingEvent = null;
+    let eventFlushTimer = null;
+    let lastEventSentAt = 0;
+    const send = (kind, value) => {
+      const safeValue = String(value || '');
+      if (kind !== 'event') {
+        post(kind, safeValue);
+        return;
+      }
+      pendingEvent = safeValue;
+      const now = Date.now();
+      const wait = Math.max(0, 250 - (now - lastEventSentAt));
+      if (eventFlushTimer !== null) return;
+      eventFlushTimer = setTimeout(() => {
+        eventFlushTimer = null;
+        if (pendingEvent === null) return;
+        const event = pendingEvent;
+        pendingEvent = null;
+        lastEventSentAt = Date.now();
+        post('event', event);
+      }, wait);
     };
     let voiceActive = false;
     let signalingConnected = false;
@@ -411,9 +497,15 @@ struct ChatGPTLoginView: NSViewRepresentable {
         domObserver.disconnect();
         domObserver = null;
       }
+      if (eventFlushTimer !== null) {
+        clearTimeout(eventFlushTimer);
+        eventFlushTimer = null;
+        pendingEvent = null;
+      }
       stopAllCapturedMedia();
       voiceActive = false;
       signalingConnected = false;
+      cleanupScheduled = false;
       send('session', 'closed');
       send('protocol', 'voice.shutdown ui_end=' + uiEnd);
       send('protocol', 'voice.session result=closed');
@@ -884,6 +976,12 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
   private var liveSettings = VoiceSettings()
   private var lifecycleGeneration = 0
   private var teardownGeneration = 0
+  private var startTimeoutWorkItem: DispatchWorkItem?
+  private var startButtonClicked = false
+  private var appliedLiveConfigurationScript: String?
+  private var startBeganAt: Date?
+  private var finalizationBeganAt: Date?
+  private var teardownBeganAt: Date?
 
   func start(targetApplication: NSRunningApplication?, settings: VoiceSettings) {
     if let targetApplication,
@@ -962,10 +1060,14 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
     pendingStart = true
     pendingFinishUtterance = queuedReleaseRequestID == request.id
     queuedReleaseRequestID = nil
+    startButtonClicked = false
+    startBeganAt = Date()
+    finalizationBeganAt = nil
     sessionState = .starting
     ChatGPTLiveProtocolLog.shared.write("live.start target=\(targetApplication?.bundleIdentifier ?? "unknown") credentials=[WEBKIT_MANAGED]")
     ensureWebView()
     applyLiveConfiguration()
+    scheduleStartTimeout(after: 15.0)
     clickVoiceWhenReady()
   }
 
@@ -974,8 +1076,11 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
     let cfg = WKWebViewConfiguration()
     cfg.websiteDataStore = ChatGPTBridge.sessionDataStore()
     cfg.userContentController.add(self, name: "squirrelLive")
+    let configurationScript = ChatGPTLoginView.liveConfigurationScript(settings: liveSettings,
+                                                                        surface: "background")
+    appliedLiveConfigurationScript = configurationScript
     cfg.userContentController.addUserScript(WKUserScript(
-      source: ChatGPTLoginView.liveConfigurationScript(settings: liveSettings, surface: "background"),
+      source: configurationScript,
       injectionTime: .atDocumentStart,
       forMainFrameOnly: true))
     cfg.userContentController.addUserScript(WKUserScript(source: ChatGPTLoginView.liveMonitorScript,
@@ -1004,13 +1109,50 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
   }
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    // WKUserScript is evaluated again at document start on every navigation;
+    // force the current snapshot to win over that previous-document value.
+    appliedLiveConfigurationScript = nil
     applyLiveConfiguration()
     clickVoiceWhenReady()
   }
 
   private func applyLiveConfiguration() {
-    webView?.evaluateJavaScript(
-      ChatGPTLoginView.liveConfigurationScript(settings: liveSettings, surface: "background"))
+    let script = ChatGPTLoginView.liveConfigurationScript(settings: liveSettings, surface: "background")
+    guard appliedLiveConfigurationScript != script else { return }
+    appliedLiveConfigurationScript = script
+    webView?.evaluateJavaScript(script)
+  }
+
+  private func scheduleStartTimeout(after delay: TimeInterval) {
+    startTimeoutWorkItem?.cancel()
+    let generation = lifecycleGeneration
+    let timeout = DispatchWorkItem { [weak self] in
+      Task { @MainActor in
+        guard let self,
+              self.lifecycleGeneration == generation,
+              self.sessionState == .starting,
+              !self.liveSessionConnected
+        else { return }
+        let reason = self.startButtonClicked ? "no_realtime_signaling" : "voice_selector_not_ready"
+        ChatGPTLiveProtocolLog.shared.write(
+          "voice.start result=timeout reason=\(reason) duration_ms=\(self.elapsedMilliseconds(from: self.startBeganAt))")
+        SquirrelApplicationDelegate.showMessage(
+          msgText: NSLocalizedString(
+            self.startButtonClicked
+              ? "GPT Live did not establish Voice — click Voice in the window that opens"
+              : "GPT Live Voice button was not ready — click Voice in the window that opens",
+            comment: "Voice"))
+        self.beginTeardown(reason: reason)
+        NSApp.squirrelAppDelegate.openChatGPTLiveTest(targetApplication: self.targetApplication)
+      }
+    }
+    startTimeoutWorkItem = timeout
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: timeout)
+  }
+
+  private func elapsedMilliseconds(from date: Date?) -> Int {
+    guard let date else { return 0 }
+    return max(0, Int(Date().timeIntervalSince(date) * 1000.0))
   }
 
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -1019,6 +1161,11 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
     signalingObserved = false
     pendingFinishUtterance = false
     pendingStart = false
+    startTimeoutWorkItem?.cancel()
+    startTimeoutWorkItem = nil
+    startBeganAt = nil
+    finalizationBeganAt = nil
+    appliedLiveConfigurationScript = nil
     self.webView = nil
     panel?.close()
     panel = nil
@@ -1047,21 +1194,9 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
         else { return }
         if (result as? String) == "clicked" {
           self.pendingStart = false
+          self.startButtonClicked = true
+          self.scheduleStartTimeout(after: 8.0)
           ChatGPTLiveProtocolLog.shared.write("voice.button result=clicked selector=[REDACTED_STABLE_SELECTOR]")
-          DispatchQueue.main.asyncAfter(deadline: .now() + 8.0) { [weak self] in
-            guard let self,
-                  self.lifecycleGeneration == startGeneration,
-                  self.sessionState == .starting,
-                  !self.signalingObserved
-            else { return }
-            ChatGPTLiveProtocolLog.shared.write("voice.start result=timeout reason=no_realtime_signaling webview=visible_nonactivating")
-            SquirrelApplicationDelegate.showMessage(
-              msgText: NSLocalizedString("GPT Live needs a real click — click Voice in the window that opens", comment: "Voice"))
-            // WebKit did not accept the synthetic DOM click as a user gesture.
-            // Fall back to the visible, authenticated diagnostic surface so the
-            // user can provide one trusted click; it retains the original target.
-            NSApp.squirrelAppDelegate.openChatGPTLiveTest(targetApplication: self.targetApplication)
-          }
         } else {
           let now = Date()
           if now.timeIntervalSince(self.voiceButtonWaitLoggedAt) >= 2 {
@@ -1105,6 +1240,9 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
     teardownGeneration += 1
     let teardownID = teardownGeneration
     let closingWebView = webView
+    startTimeoutWorkItem?.cancel()
+    startTimeoutWorkItem = nil
+    teardownBeganAt = Date()
     pendingStart = false
     pendingFinishUtterance = false
     liveSessionConnected = false
@@ -1130,11 +1268,16 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
       } else {
         self.webView = nil
       }
+      self.appliedLiveConfigurationScript = nil
+      self.startBeganAt = nil
+      self.finalizationBeganAt = nil
       self.panel?.orderOut(nil)
       self.panel?.close()
       self.panel = nil
       self.sessionState = .idle
-      ChatGPTLiveProtocolLog.shared.write("voice.teardown result=force_detached reason=\(safeReason)")
+      ChatGPTLiveProtocolLog.shared.write(
+        "voice.teardown result=force_detached reason=\(safeReason) duration_ms=\(self.elapsedMilliseconds(from: self.teardownBeganAt))")
+      self.teardownBeganAt = nil
       DispatchQueue.main.async { [weak self] in self?.startQueuedSessionIfPossible() }
     }
   }
@@ -1180,13 +1323,15 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
           return
         }
         guard isOneShot else { return }
+        self.finalizationBeganAt = Date()
         let finalizationGeneration = self.lifecycleGeneration
         DispatchQueue.main.asyncAfter(deadline: .now() + 12.0) { [weak self] in
           guard let self,
                 self.lifecycleGeneration == finalizationGeneration,
                 self.sessionState == .finalizing
           else { return }
-          ChatGPTLiveProtocolLog.shared.write("voice.finalization result=timeout action=teardown")
+          ChatGPTLiveProtocolLog.shared.write(
+            "voice.finalization result=timeout action=teardown duration_ms=\(self.elapsedMilliseconds(from: self.finalizationBeganAt))")
           self.beginTeardown(reason: "final_transcript_timeout")
         }
       }
@@ -1221,6 +1366,13 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
         }
         liveSessionConnected = true
         signalingObserved = true
+        startTimeoutWorkItem?.cancel()
+        startTimeoutWorkItem = nil
+        if startBeganAt != nil {
+          ChatGPTLiveProtocolLog.shared.write(
+            "voice.latency phase=start result=ready duration_ms=\(elapsedMilliseconds(from: startBeganAt))")
+          startBeganAt = nil
+        }
         if sessionState == .starting {
           sessionState = .ready
         }
@@ -1241,6 +1393,11 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
       if value == "inactive" {
         liveSessionConnected = false
         ChatGPTLiveProtocolLog.shared.write("ui.session value=inactive")
+        // The page sends this only after its aggregate peer/channel sets are
+        // empty.  A single replaced DataChannel may close first while another
+        // channel remains healthy, so do not tear down on that individual
+        // channel event; use the aggregate transition instead.
+        teardownTransportFailure(reason: "session_inactive", generation: lifecycleGeneration)
         return
       }
       if value == "closed" {
@@ -1274,10 +1431,6 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
       let transportFailureReason: String?
       if kind == "signaling", value.hasSuffix(" failed") {
         transportFailureReason = "signaling_failed"
-      } else if kind == "peer", value == "failed" || value == "closed" {
-        transportFailureReason = "peer_\(value)"
-      } else if kind == "channel", value == "data: error" {
-        transportFailureReason = "datachannel_error"
       } else {
         transportFailureReason = nil
       }
@@ -1296,6 +1449,9 @@ final class ChatGPTLiveBackgroundController: NSObject, WKScriptMessageHandler, W
         return
       }
       lastCommitted = transcript
+      ChatGPTLiveProtocolLog.shared.write(
+        "voice.latency phase=finalization result=transcript duration_ms=\(elapsedMilliseconds(from: finalizationBeganAt))")
+      finalizationBeganAt = nil
       VoiceInputController.deliverLiveTranscript(transcript,
                                                  to: targetApplication,
                                                  settings: liveSettings)

@@ -559,11 +559,10 @@ final class VoiceInputController {
     }
   }
 
-  /// GPT Live runs in a foreground WKWebView, so the IMK current client still
-  /// points at (or has just detached from) that WebView when the final transcript
-  /// arrives. Always use the proven clipboard/HID path after reactivating the app
-  /// captured before the Voice window opened; this avoids committing back into
-  /// ChatGPT or losing the text during the IMK focus handoff.
+  /// GPT Live keeps the application captured at hotkey press as the delivery
+  /// target. Prefer the normal IMK commit path once that application is active;
+  /// Chromium/Electron apps retain the proven clipboard/HID fallback because
+  /// they do not reliably accept asynchronous IMK insertText.
   static func deliverLiveTranscript(_ text: String,
                                     to target: NSRunningApplication?,
                                     settings: VoiceSettings) {
@@ -580,11 +579,32 @@ final class VoiceInputController {
       return
     }
     let bundleID = target.bundleIdentifier ?? "unknown"
-    target.activate(options: [])
-    lastCommitDiagnostic = "[GPT Live] \(bundleID) → clipboard + ⌘V paste (\(text.count) chars)"
-    ChatGPTLiveProtocolLog.shared.write("delivery target=\(bundleID) method=clipboard_paste chars=\(text.count) result=scheduled")
-    NSLog("[SquirrelVoice] GPT Live delivering %d chars via clipboard paste to %@", text.count, bundleID)
-    pasteViaClipboard(text, delay: 0.40)
+    let frontNow = NSWorkspace.shared.frontmostApplication
+    let didReactivate = target != frontNow
+    if didReactivate { target.activate(options: []) }
+    // IMK is safe only when its live client is verified as the captured
+    // target.  App activation and IMK handoff are asynchronous; falling back
+    // to paste during the handoff is preferable to committing into a stale
+    // client or losing the transcript.
+    let usePaste = needsPasteDelivery(bundleID) ||
+      !SquirrelInputController.canCommitVoiceText(to: bundleID)
+    let method = usePaste ? "clipboard_paste" : "imk_insertText"
+    lastCommitDiagnostic = "[GPT Live] \(bundleID) → \(method) (\(text.count) chars)"
+    ChatGPTLiveProtocolLog.shared.write(
+      "delivery target=\(bundleID) method=\(method) chars=\(text.count) result=scheduled")
+    if usePaste {
+      NSLog("[SquirrelVoice] GPT Live delivering %d chars via clipboard paste to %@", text.count, bundleID)
+      pasteViaClipboard(text, delay: didReactivate ? 0.40 : 0.15)
+    } else {
+      NSLog("[SquirrelVoice] GPT Live delivering %d chars via IMK to %@", text.count, bundleID)
+      if didReactivate {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+          NotificationCenter.default.post(name: .squirrelVoiceCommit, object: text)
+        }
+      } else {
+        NotificationCenter.default.post(name: .squirrelVoiceCommit, object: text)
+      }
+    }
   }
 
   private func playErrorFeedback(_ message: String) {

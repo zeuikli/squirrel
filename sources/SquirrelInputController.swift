@@ -15,6 +15,15 @@ final class SquirrelInputController: IMKInputController {
   /// True when voice text can go out through the native IMK commit channel.
   static var canCommitVoiceText: Bool { current?.client != nil }
 
+  /// Returns true only when the active IMK client belongs to the application
+  /// captured for this voice turn.  A target app activation is asynchronous,
+  /// and the old client can remain alive briefly; using a bare non-nil client
+  /// in that window can send text to the wrong app or silently drop it.
+  static func canCommitVoiceText(to bundleIdentifier: String) -> Bool {
+    guard let client = current?.client else { return false }
+    return client.bundleIdentifier() == bundleIdentifier
+  }
+
   private weak var client: IMKTextInput?
   private let rimeAPI: RimeApi_stdbool = rime_get_api_stdbool().pointee
   private var preedit: String = ""
