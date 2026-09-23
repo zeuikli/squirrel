@@ -37,11 +37,23 @@ cp -R "$APP_SRC" "$STAGING/Squirrel.app"
 echo "[2/5] ensuring no prebuild artifacts in the bundle (SPEC §17.3)…"
 rm -rf "$STAGING/Squirrel.app/Contents/SharedSupport/build"
 
-echo "[3/5] verifying signature seal…"
-codesign --verify --deep "$STAGING/Squirrel.app" 2>/dev/null || {
-  echo "  seal invalid (stale build?) — re-signing…"
-  codesign --force --deep -s "$IDENTITY" "$STAGING/Squirrel.app"
-  codesign --verify --deep "$STAGING/Squirrel.app" || { echo "error: seal verification failed" >&2; exit 1; }
+echo "[3/5] applying stable code signature…"
+# An ad-hoc signature can pass `codesign --verify` while still changing its
+# CDHash on every rebuild. macOS ties TCC and Input Method state to that
+# identity, so merely verifying an ad-hoc app is not sufficient. When a real
+# identity is requested, always re-sign the staged bundle; use SIGN_IDENTITY=-
+# explicitly only for an intentionally ad-hoc development artifact.
+if [[ "$IDENTITY" != "-" ]]; then
+  codesign --force --deep --sign "$IDENTITY" "$STAGING/Squirrel.app" || {
+    echo "error: unable to sign with identity '$IDENTITY'" >&2
+    exit 1
+  }
+else
+  echo "  SIGN_IDENTITY=- — preserving ad-hoc signature"
+fi
+codesign --verify --deep --strict "$STAGING/Squirrel.app" || {
+  echo "error: seal verification failed" >&2
+  exit 1
 }
 
 echo "[4/5] staging docs + installer…"
