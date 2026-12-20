@@ -1,3 +1,18 @@
+<a name="1.1.8.6"></a>
+## 1.1.8.6 (2026-12-20)
+
+### 修正 | Bug Fixes
+- **OpenCC 動態載入修正**：`sources/Voice/OpenCCBridge.mm` 改為透過 `dlopen` 動態載入随包 `libopencc.1.4.dylib` 的穩定 C API（保留 `RTLD_DEFAULT` 相容退回），並移除 `OTHER_LDFLAGS` 內過時的 `-lopencc -lmarisa` 靜態連結，徹底解決 `1.1.8.5` 啟動時的 `dyld: Symbol not found: __ZN6opencc6Config11NewFromFile...` 閃退問題（`1.1.8.5` 發布已移除）。
+- **版本號對齊**：修正 `Info.plist` 為 `1.1.8.6 (1.1.8.6)`。
+
+### 引擎與詞庫 | Engine & Lexicon
+- **librime 1.19.0 (`49c36d6d1`)**：包含 19/19 Stoat 補丁、`BUILD_MERGED_PLUGINS=ON`、零 `/opt/homebrew` 依賴（`@rpath` 自包含）。
+- **Stoat 台灣詞庫（PR #609 `aeb9373da`）**：`Rime::Prism/5.0`、隨包 `stoat_chars.bin`（`4,113,148 bytes`，`SHA-256: 945566a7...a333`）、補齊 4,056 筆台灣 `ge4` 讀音並移除 14 筆異常兒化列。
+
+### 語音輸入 | Voice Input
+- **橋接層強化**：`ChatGPTBridge.swift` 與 `GeminiWebBridge.swift` 新增 `navigationGeneration` 過期任務防護、`waitUntilReady(timeout: 15)`、25 秒 `AbortController` 逾時、`401/429`（ChatGPT）與 `400/401/403`（Gemini）權杖刷新重試、SSE `\r\n` 裁切、閒置回收 `recycleIfIdle(idleThreshold: 600)`。
+- **最新模型預設對齊**：ChatGPT cleanup 預設更新為 `gpt-6.3-astra`（可選 `gpt-6.2-sol` / `gpt-6.1-terra` / `gpt-6-luna`）；新增 `gemini_model` 設定並預設為 `gemini-helium`（可選 `gemini-4-carbon` / `gemini-4-neon` / `gemini-4-hydrogen` / `gemini-3.8-flash`；網頁端 bridge 自動跟隨登入帳號目前模型）。
+
 <a name="1.1.2"></a>
 ## 1.1.2 (2026-01-13)
 
