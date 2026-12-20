@@ -640,7 +640,10 @@ private extension SquirrelInputController {
       for i in 0..<numCandidates {
         let candidate = ctx.menu.candidates[i]
         candidates.append(candidate.text.map { String(cString: $0) } ?? "")
-        comments.append(candidate.comment.map { String(cString: $0) } ?? "")
+        let rawComment = candidate.comment.map { String(cString: $0) } ?? ""
+        comments.append(rawComment.contains("stoat:")
+          ? rawComment.split(whereSeparator: { $0.isWhitespace }).filter { !$0.hasPrefix("stoat:") }.joined(separator: " ")
+          : rawComment)
       }
       var labels = [String]()
       // swiftlint:disable identifier_name

@@ -1,3 +1,9 @@
+<a name="1.1.8.9"></a>
+## 1.1.8.9 (2026-12-20)
+
+### 介面修正 | UI Fix
+- **隱藏內部 `stoat:sentence` 標記**：`SquirrelInputController.swift` 在送往候選視窗前自動過濾 `stoat:*` 內部 comment token（例如 `stoat:sentence`），保留實際使用者可見註解與原本的句子排序。
+
 <a name="1.1.8.8"></a>
 ## 1.1.8.8 (2026-12-20)
 
