@@ -53,13 +53,17 @@
   3. **效益邊際**：單靠擴大詞庫無法跨越與 Project Key B/C 的差距。
 - **建議用途**：僅作為本機 macOS Squirrel 個人版詞庫，以及替 Stoat 挑選「缺失且經獨立驗證」台灣常用詞的參考差集池。
 
-## 5. 本機重現方式
+## 5. 本機重現方式（預設排除 Apple 詞庫）
+
+`scripts/merge-4source-lexicon.py` **預設已排除 `apple_zh_hant.dict.yaml`**，只融合 **Stoat + 洋蔥 Plus + ChiaKey** 三源（`fused3_best`：1,093,183 筆、30.38 MB `.dict.yaml` / 31 MB `.table.bin`）：
 
 ```sh
 python3 scripts/merge-4source-lexicon.py \
-  --out "$HOME/Library/Rime/fused4_best.dict.yaml" \
+  --out "$HOME/Library/Rime/fused3_best.dict.yaml" \
   --onion-terra /path/to/terra_pinyin_onion.dict.yaml \
   --onion-phrases /path/to/phrases.chtp.dict.yaml \
   --chiakey /path/to/chiakey-2026.12.1.dict.yaml \
   --fallback-weight 0
 ```
+
+若僅在私人本機實驗想額外納入 Apple 詞庫，才需明確加上 `--include-apple`（禁止散布）。

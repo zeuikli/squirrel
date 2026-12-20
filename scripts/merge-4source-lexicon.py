@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Merge 4 Rime tone-numbered pinyin lexicons anchored on live Squirrel stoat_lexicon.
+"""Merge Rime tone-numbered pinyin lexicons anchored on live Squirrel stoat_lexicon.
 
-Sources (all local):
+Default (Apple excluded):
   1. Stoat       (Squirrel.app/Contents/SharedSupport/stoat_*.dict.yaml)
      — LAST-WINS across import order so stoat_taiwan / stoat_modern override stoat_phrases.
   2. Onion Plus  (https://github.com/oniondelta/Onion_Rime_Files, origin/main)
   3. ChiaKey     (https://github.com/chiakich/ChiaKey-Lexicon, converted via convert-chiakey-lexicon.py)
-  4. Apple       (~/Library/Rime/apple_zh_hant.dict.yaml)
 
-WARNING: Apple and ChiaKey data are for personal local use / research ONLY.
-Do NOT commit or redistribute the generated .dict.yaml or .table.bin files.
+Apple's system lexicon (apple_zh_hant.dict.yaml) is EXCLUDED by default.
+Pass --include-apple explicitly only for strictly private local experiments.
+
+WARNING: ChiaKey data is CC BY-NC 4.0 (personal/non-commercial research).
+Do NOT commit or redistribute generated .dict.yaml / .table.bin files containing ChiaKey or Apple data.
 """
 from __future__ import annotations
 
@@ -42,7 +44,7 @@ def iter_dict_rows(path: Path):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build local 4-source fused Rime lexicon")
+    parser = argparse.ArgumentParser(description="Build fused Rime lexicon (Apple excluded by default)")
     parser.add_argument("--out", required=True, help="Output .dict.yaml path (keep local only)")
     parser.add_argument(
         "--stoat-dir",
@@ -51,6 +53,11 @@ def main() -> None:
     parser.add_argument("--onion-terra", required=True)
     parser.add_argument("--onion-phrases", required=True)
     parser.add_argument("--chiakey", required=True)
+    parser.add_argument(
+        "--include-apple",
+        action="store_true",
+        help="Opt-in ONLY: include Apple system lexicon (prohibited for redistribution)",
+    )
     parser.add_argument("--apple", default=str(Path.home() / "Library/Rime/apple_zh_hant.dict.yaml"))
     parser.add_argument(
         "--fallback-weight",
@@ -80,7 +87,9 @@ def main() -> None:
             if key in entries:
                 overridden += 1
             entries[key] = weight
-    counts = {"stoat": len(entries), "onion": 0, "chiakey": 0, "apple": 0}
+    counts = {"stoat": len(entries), "onion": 0, "chiakey": 0}
+    if args.include_apple:
+        counts["apple"] = 0
 
     def add_fallback(source_name: str, path: Path):
         if not path.exists():
@@ -95,16 +104,18 @@ def main() -> None:
     add_fallback("onion", Path(args.onion_terra))
     add_fallback("onion", Path(args.onion_phrases))
     add_fallback("chiakey", Path(args.chiakey))
-    add_fallback("apple", Path(args.apple))
+    if args.include_apple:
+        add_fallback("apple", Path(args.apple))
 
+    source_label = "Stoat/Onion/ChiaKey/Apple" if args.include_apple else "Stoat/Onion/ChiaKey (Apple excluded)"
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     header = [
         "# Rime dictionary",
         "# encoding: utf-8",
-        "# Local 4-source fused lexicon (LAST-WINS Stoat + FIRST-WINS Onion/ChiaKey/Apple)",
-        "# Personal local use ONLY — do NOT commit or redistribute.",
-        f"# fallback_weight={args.fallback_weight}, stoat_overrides={overridden}",
+        f"# Fused lexicon: LAST-WINS Stoat + FIRST-WINS {source_label}",
+        "# Keep local ONLY — ChiaKey is CC BY-NC 4.0 (and Apple is prohibited if opted in).",
+        f"# fallback_weight={args.fallback_weight}, stoat_overrides={overridden}, include_apple={args.include_apple}",
         "---",
         f"name: {out_path.name.removesuffix('.dict.yaml')}",
         'version: "2026.12.20"',
