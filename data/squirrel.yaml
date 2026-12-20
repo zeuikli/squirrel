@@ -26,9 +26,9 @@ status_icon:
 
 style:
   color_scheme: native
-  # Optional: switch to the added macOS Tahoe Light/Dark pair:
-  #color_scheme: macos_light
-  #color_scheme_dark: macos_dark
+  # Optional: switch to any macOS 11–15 / 26 Light+Dark pair (e.g. macos26_tahoe_light / macos26_tahoe_dark):
+  #color_scheme: macos26_tahoe_light
+  #color_scheme_dark: macos26_tahoe_dark
 
   # horizontal is Deprecated since 0.36, Squirrel 0.15, removed since 1.0.1
   candidate_list_layout: stacked  # stacked | linear
@@ -388,49 +388,283 @@ preset_color_schemes:
     border_height: 2
     border_color: 0x0093FF
 
-  macos_light:
-    name: macOS 淺色／Tahoe Light
+  macos11_bigsur_light:
+    name: macOS 11 Big Sur（淺色）
+    author: Squirrel Custom (official format)
     color_space: display_p3
     corner_radius: 10
     hilited_corner_radius: 6
     border_height: 4
     border_width: 4
-    line_spacing: 7
-    spacing: 10
+    line_spacing: 6
+    spacing: 8
     shadow_size: 2
-    back_color: 0xf4fdfbfb
-    border_color: 0xffeae5e5
-    text_color: 0xff736e6e
-    hilited_text_color: 0xff1f1d1d
-    candidate_text_color: 0xff1f1d1d
-    label_color: 0xff938e8e
-    comment_text_color: 0xff736e6e
+    back_color: 0xf4faf8f6
+    border_color: 0xffe4e2df
+    text_color: 0xff6e6a66
+    hilited_text_color: 0xff1e1c1a
+    candidate_text_color: 0xff1e1c1a
+    label_color: 0xff8e8a86
+    comment_text_color: 0xff6e6a66
     hilited_candidate_back_color: 0xffff7a00
     hilited_candidate_text_color: 0xffffffff
-    hilited_candidate_label_color: 0xffe8e8e8
-    hilited_comment_text_color: 0xfff5e0cc
+    hilited_candidate_label_color: 0xffeaeaea
+    hilited_comment_text_color: 0xfff7e4d2
 
-  macos_dark:
-    name: macOS 深色／Tahoe Dark
+  macos11_bigsur_dark:
+    name: macOS 11 Big Sur（深色）
+    author: Squirrel Custom (official format)
     color_space: display_p3
     corner_radius: 10
     hilited_corner_radius: 6
     border_height: 4
     border_width: 4
-    line_spacing: 7
-    spacing: 10
+    line_spacing: 6
+    spacing: 8
     shadow_size: 2
-    back_color: 0xf2242222
-    border_color: 0xff403e3e
-    text_color: 0xff9d9898
-    hilited_text_color: 0xfff5f5f5
-    candidate_text_color: 0xfff2f2f2
-    label_color: 0xff8e8a8a
-    comment_text_color: 0xff9d9898
+    back_color: 0xf024211e
+    border_color: 0xff423e3a
+    text_color: 0xffa6a19c
+    hilited_text_color: 0xfff5f3f0
+    candidate_text_color: 0xfff2f0ed
+    label_color: 0xff8a8580
+    comment_text_color: 0xffa6a19c
     hilited_candidate_back_color: 0xffff840a
     hilited_candidate_text_color: 0xffffffff
-    hilited_candidate_label_color: 0xffe6e6e6
-    hilited_comment_text_color: 0xfff7e3cf
+    hilited_candidate_label_color: 0xffe8e8e8
+    hilited_comment_text_color: 0xfff7e6d6
+
+  macos12_monterey_light:
+    name: macOS 12 Monterey（淺色）
+    author: Squirrel Custom (official format)
+    color_space: display_p3
+    corner_radius: 10
+    hilited_corner_radius: 6
+    border_height: 4
+    border_width: 4
+    line_spacing: 6
+    spacing: 8
+    shadow_size: 2
+    back_color: 0xf4fbf7fa
+    border_color: 0xffe8dde6
+    text_color: 0xff746872
+    hilited_text_color: 0xff261c24
+    candidate_text_color: 0xff261c24
+    label_color: 0xff988a96
+    comment_text_color: 0xff746872
+    hilited_candidate_back_color: 0xffde52af
+    hilited_candidate_text_color: 0xffffffff
+    hilited_candidate_label_color: 0xfff4e4ef
+    hilited_comment_text_color: 0xfff7e8f2
+
+  macos12_monterey_dark:
+    name: macOS 12 Monterey（深色）
+    author: Squirrel Custom (official format)
+    color_space: display_p3
+    corner_radius: 10
+    hilited_corner_radius: 6
+    border_height: 4
+    border_width: 4
+    line_spacing: 6
+    spacing: 8
+    shadow_size: 2
+    back_color: 0xf0281c26
+    border_color: 0xff4a3646
+    text_color: 0xffb29fae
+    hilited_text_color: 0xfff7f0f6
+    candidate_text_color: 0xfff4ecf3
+    label_color: 0xff968292
+    comment_text_color: 0xffb29fae
+    hilited_candidate_back_color: 0xfff25abf
+    hilited_candidate_text_color: 0xffffffff
+    hilited_candidate_label_color: 0xfff8e6f2
+    hilited_comment_text_color: 0xfff9ecf5
+
+  macos13_ventura_light:
+    name: macOS 13 Ventura（淺色）
+    author: Squirrel Custom (official format)
+    color_space: display_p3
+    corner_radius: 10
+    hilited_corner_radius: 6
+    border_height: 4
+    border_width: 4
+    line_spacing: 6
+    spacing: 8
+    shadow_size: 2
+    back_color: 0xf4f7f9fc
+    border_color: 0xffd8e0e8
+    text_color: 0xff646c76
+    hilited_text_color: 0xff1c222a
+    candidate_text_color: 0xff1c222a
+    label_color: 0xff88929c
+    comment_text_color: 0xff646c76
+    hilited_candidate_back_color: 0xff006bff
+    hilited_candidate_text_color: 0xffffffff
+    hilited_candidate_label_color: 0xffdceaff
+    hilited_comment_text_color: 0xffe6f0ff
+
+  macos13_ventura_dark:
+    name: macOS 13 Ventura（深色）
+    author: Squirrel Custom (official format)
+    color_space: display_p3
+    corner_radius: 10
+    hilited_corner_radius: 6
+    border_height: 4
+    border_width: 4
+    line_spacing: 6
+    spacing: 8
+    shadow_size: 2
+    back_color: 0xf0241d18
+    border_color: 0xff463a30
+    text_color: 0xffb4a69a
+    hilited_text_color: 0xfff8f2ec
+    candidate_text_color: 0xfff5efe9
+    label_color: 0xff988a7e
+    comment_text_color: 0xffb4a69a
+    hilited_candidate_back_color: 0xff0a9fff
+    hilited_candidate_text_color: 0xff18120c
+    hilited_candidate_label_color: 0xff302418
+    hilited_comment_text_color: 0xff282016
+
+  macos14_sonoma_light:
+    name: macOS 14 Sonoma（淺色）
+    author: Squirrel Custom (official format)
+    color_space: display_p3
+    corner_radius: 10
+    hilited_corner_radius: 6
+    border_height: 4
+    border_width: 4
+    line_spacing: 6
+    spacing: 8
+    shadow_size: 2
+    back_color: 0xf4fafbf6
+    border_color: 0xffd8e4dc
+    text_color: 0xff5e6e68
+    hilited_text_color: 0xff182622
+    candidate_text_color: 0xff182622
+    label_color: 0xff82948e
+    comment_text_color: 0xff5e6e68
+    hilited_candidate_back_color: 0xffa6a600
+    hilited_candidate_text_color: 0xffffffff
+    hilited_candidate_label_color: 0xfff2f2e0
+    hilited_comment_text_color: 0xfff6f6e6
+
+  macos14_sonoma_dark:
+    name: macOS 14 Sonoma（深色）
+    author: Squirrel Custom (official format)
+    color_space: display_p3
+    corner_radius: 10
+    hilited_corner_radius: 6
+    border_height: 4
+    border_width: 4
+    line_spacing: 6
+    spacing: 8
+    shadow_size: 2
+    back_color: 0xf022261a
+    border_color: 0xff3e4834
+    text_color: 0xffa6b49c
+    hilited_text_color: 0xfff0f7ee
+    candidate_text_color: 0xffedf4eb
+    label_color: 0xff88987e
+    comment_text_color: 0xffa6b49c
+    hilited_candidate_back_color: 0xffc8d530
+    hilited_candidate_text_color: 0xff121c18
+    hilited_candidate_label_color: 0xff24342c
+    hilited_comment_text_color: 0xff1c2c24
+
+  macos15_sequoia_light:
+    name: macOS 15 Sequoia（淺色）
+    author: Squirrel Custom (official format)
+    color_space: display_p3
+    corner_radius: 10
+    hilited_corner_radius: 6
+    border_height: 4
+    border_width: 4
+    line_spacing: 6
+    spacing: 8
+    shadow_size: 2
+    back_color: 0xf4f8faf8
+    border_color: 0xffd8e0d8
+    text_color: 0xff626c62
+    hilited_text_color: 0xff1a241a
+    candidate_text_color: 0xff1a241a
+    label_color: 0xff869086
+    comment_text_color: 0xff626c62
+    hilited_candidate_back_color: 0xff45a728
+    hilited_candidate_text_color: 0xffffffff
+    hilited_candidate_label_color: 0xffe4f2e2
+    hilited_comment_text_color: 0xffeaf6e8
+
+  macos15_sequoia_dark:
+    name: macOS 15 Sequoia（深色）
+    author: Squirrel Custom (official format)
+    color_space: display_p3
+    corner_radius: 10
+    hilited_corner_radius: 6
+    border_height: 4
+    border_width: 4
+    line_spacing: 6
+    spacing: 8
+    shadow_size: 2
+    back_color: 0xf01c221c
+    border_color: 0xff364236
+    text_color: 0xff9eae9e
+    hilited_text_color: 0xffeff6ef
+    candidate_text_color: 0xffecf4ec
+    label_color: 0xff809280
+    comment_text_color: 0xff9eae9e
+    hilited_candidate_back_color: 0xff4bd732
+    hilited_candidate_text_color: 0xff101c10
+    hilited_candidate_label_color: 0xff223422
+    hilited_comment_text_color: 0xff1a2a1a
+
+  macos26_tahoe_light:
+    name: macOS 26 Tahoe（液態玻璃淺色）
+    author: Squirrel Custom (official format)
+    color_space: display_p3
+    translucency: true
+    corner_radius: 12
+    hilited_corner_radius: 8
+    border_height: 4
+    border_width: 4
+    line_spacing: 7
+    spacing: 10
+    shadow_size: 3
+    back_color: 0xe6fdfbfb
+    border_color: 0xccffffff
+    text_color: 0xff6e6a6a
+    hilited_text_color: 0xff1a1818
+    candidate_text_color: 0xff1a1818
+    label_color: 0xff8e8a8a
+    comment_text_color: 0xff6e6a6a
+    hilited_candidate_back_color: 0xe8ff8800
+    hilited_candidate_text_color: 0xffffffff
+    hilited_candidate_label_color: 0xffeef4ff
+    hilited_comment_text_color: 0xfff5e8dc
+
+  macos26_tahoe_dark:
+    name: macOS 26 Tahoe（液態玻璃深色）
+    author: Squirrel Custom (official format)
+    color_space: display_p3
+    translucency: true
+    corner_radius: 12
+    hilited_corner_radius: 8
+    border_height: 4
+    border_width: 4
+    line_spacing: 7
+    spacing: 10
+    shadow_size: 3
+    back_color: 0xde242020
+    border_color: 0x55ffffff
+    text_color: 0xffa6a0a0
+    hilited_text_color: 0xfffafafa
+    candidate_text_color: 0xfff4f2f2
+    label_color: 0xff8e8888
+    comment_text_color: 0xffa6a0a0
+    hilited_candidate_back_color: 0xeaff961a
+    hilited_candidate_text_color: 0xffffffff
+    hilited_candidate_label_color: 0xffeff6ff
+    hilited_comment_text_color: 0xfff7ece0
 
 app_options:
   com.apple.Spotlight:
