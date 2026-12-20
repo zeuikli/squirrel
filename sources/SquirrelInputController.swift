@@ -38,6 +38,7 @@ final class SquirrelInputController: IMKInputController {
   private var inlineCandidate = false
   private var cachedLinear: Bool?
   private var cachedVertical: Bool?
+  private var cachedChordTyping: Bool?
   private var lastHostBefore: String?
   private static let maxHostContextChars = 64
   private static let pressureReliefQueue = DispatchQueue(label: "org.squirrel.malloc-relief", qos: .utility)
@@ -418,6 +419,7 @@ private extension SquirrelInputController {
     schemaId = ""
     cachedLinear = nil
     cachedVertical = nil
+    cachedChordTyping = nil
     lastHostBefore = nil
 
     if session != 0 {
@@ -449,6 +451,7 @@ private extension SquirrelInputController {
     }
     cachedLinear = nil
     cachedVertical = nil
+    cachedChordTyping = nil
     lastHostBefore = nil
     clearChord()
     Self.scheduleMemoryPressureRelief(delay: 2.0)
@@ -522,7 +525,12 @@ private extension SquirrelInputController {
       default:
         false
       }
-      if isChordingKey && rimeAPI.get_option(session, "_chord_typing") {
+      let chordEnabled = cachedChordTyping ?? {
+        let v = rimeAPI.get_option(session, "_chord_typing")
+        cachedChordTyping = v
+        return v
+      }()
+      if isChordingKey && chordEnabled {
         updateChord(keycode: rimeKeycode, modifiers: rimeModifiers)
       } else if (rimeModifiers & kReleaseMask.rawValue) == 0 {
         clearChord()
@@ -554,6 +562,7 @@ private extension SquirrelInputController {
       // swiftlint:disable:next identifier_name
       if let schema_id = status.schema_id, schemaId == "" || schemaId != String(cString: schema_id) {
         schemaId = String(cString: schema_id)
+        cachedChordTyping = nil
         NSApp.squirrelAppDelegate.loadSettings(for: schemaId)
         if let panel = NSApp.squirrelAppDelegate.panel {
           inlinePreedit = (panel.inlinePreedit && !rimeAPI.get_option(session, "no_inline")) || rimeAPI.get_option(session, "inline")

@@ -1,3 +1,10 @@
+<a name="1.1.8.8"></a>
+## 1.1.8.8 (2026-12-20)
+
+### 效能與記憶體 | Performance & Memory
+- **全數 4 個 Lua filter 完成延遲載入**：補齊 `filter_t9_group_rank.lua`、`filter_t9_abbrev_slots.lua` 與 `filter_t9_exact_reading_first.lua` 的 `ensure_map()` 延遲載入，確保所有輸入模式在啟動與閒置時皆不會預載 `1.0 MB` 的 `stoat_phonetic_reading_map.lua`。
+- **每鍵再省 1 次 FFI 呼叫**：`SquirrelInputController.swift` 將 `_chord_typing` 併入 session 快取（schema 切換與 session 重建時清除），合計每鍵省下 3 次 `rimeAPI.get_option` FFI 往返（`_linear`、`_vertical`、`_chord_typing`）。
+
 <a name="1.1.8.7"></a>
 ## 1.1.8.7 (2026-12-20)
 
