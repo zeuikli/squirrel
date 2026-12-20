@@ -130,7 +130,7 @@ struct VoiceSettings {
   var cleanupEnabled: Bool = true
   var cleanupModel: String = "llama-3.3-70b-versatile"
   var cleanupChatGPTModel: String = "gpt-6.3-astra"
-  var cleanupGeminiModel: String = "gemini-4-carbon"
+  var cleanupGeminiModel: String = "gemini-helium"
   var cleanupPrompt: String = VoicePrompts.defaultCleanup
   var cleanupLanguage: String = "zh-TW"
   var maxRecordingSeconds: Int = 60
