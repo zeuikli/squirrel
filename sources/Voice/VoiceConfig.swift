@@ -129,7 +129,7 @@ struct VoiceSettings {
   var transcribePrompt: String = VoicePrompts.transcribeZhTW
   var cleanupEnabled: Bool = true
   var cleanupModel: String = "llama-3.3-70b-versatile"
-  var cleanupChatGPTModel: String = "gpt-5-5"
+  var cleanupChatGPTModel: String = "gpt-6-luna"
   var cleanupPrompt: String = VoicePrompts.defaultCleanup
   var cleanupLanguage: String = "zh-TW"
   var maxRecordingSeconds: Int = 60
