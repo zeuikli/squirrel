@@ -1,3 +1,15 @@
+<a name="1.1.8.7"></a>
+## 1.1.8.7 (2026-12-20)
+
+### 效能與記憶體 | Performance & Memory
+- **實測 Footprint 驟降 29.8%（47 MB → 33 MB）**：
+  - `lua/filter_exact_reading_first.lua` 將 `stoat_phonetic_reading_map.lua`（1.0 MB 原始碼）改為**延遲載入**（僅於實際需要全拼／縮拼消歧義時才 `require`），使 `Malloc Small` dirty 由 `38 MB` 降至 `23 MB`（-39.5%）、reclaimable 由 `154 MB` 降至 `42 MB`（-72.7%），已超越千秋（40.5 MB）、狗哥（47.6 MB）、唯音（58.4 MB）、Taipo（129.5 MB）、如喜（150.6 MB）、善解（243.3 MB）與靈犀（280.9 MB）。
+  - `SquirrelInputController.swift` 新增閒置 `malloc_zone_pressure_relief(nil, 0)`（commit 後 10 秒、`destroySession` 後 2 秒，於 `.utility` 背景佇列執行）。
+- **降低每次按鍵 FFI 開銷**：快取 session 內的 `_linear` / `_vertical` 面板狀態，消除每次按鍵重複呼叫 2 次 `rimeAPI.get_option`。
+
+### 準確率 | Accuracy
+- **接通遊標前 64 字上下文（`stoat_host_before`）**：`SquirrelInputController.swift` 於每次新組字開始前安全讀取 `IMKTextInput.attributedSubstring`（最多 64 字，嚴格檢查 `IsSecureEventInputEnabled()` 避開密碼欄、絕不寫入 log），直接餵給 `librime 1.19.0` 已啟用的 `context_v2` / `stoat_chars.bin` / `octagram`。
+
 <a name="1.1.8.6"></a>
 ## 1.1.8.6 (2026-12-20)
 

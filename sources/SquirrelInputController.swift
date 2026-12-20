@@ -6,6 +6,8 @@
 //
 
 import InputMethodKit
+import Carbon.HIToolbox
+import Darwin
 
 final class SquirrelInputController: IMKInputController {
   private static let keyRollOver = 50
@@ -34,6 +36,12 @@ final class SquirrelInputController: IMKInputController {
   private var schemaId: String = ""
   private var inlinePreedit = false
   private var inlineCandidate = false
+  private var cachedLinear: Bool?
+  private var cachedVertical: Bool?
+  private var lastHostBefore: String?
+  private static let maxHostContextChars = 64
+  private static let pressureReliefQueue = DispatchQueue(label: "org.squirrel.malloc-relief", qos: .utility)
+  private static var pressureReliefWorkItem: DispatchWorkItem?
   private var chordKeyCodes: [UInt32] = .init(repeating: 0, count: SquirrelInputController.keyRollOver)
   private var chordModifiers: [UInt32] = .init(repeating: 0, count: SquirrelInputController.keyRollOver)
   private var chordKeyCount: Int = 0
@@ -408,6 +416,9 @@ private extension SquirrelInputController {
     currentApp = app
     session = rimeAPI.create_session()
     schemaId = ""
+    cachedLinear = nil
+    cachedVertical = nil
+    lastHostBefore = nil
 
     if session != 0 {
       updateAppOptions()
@@ -436,18 +447,65 @@ private extension SquirrelInputController {
       _ = rimeAPI.destroy_session(session)
       session = 0
     }
+    cachedLinear = nil
+    cachedVertical = nil
+    lastHostBefore = nil
     clearChord()
+    Self.scheduleMemoryPressureRelief(delay: 2.0)
+  }
+
+  /// Release reclaimable Malloc Small magazine pages back to macOS after idle pauses.
+  private static func scheduleMemoryPressureRelief(delay: TimeInterval) {
+    pressureReliefWorkItem?.cancel()
+    let item = DispatchWorkItem {
+      malloc_zone_pressure_relief(nil, 0)
+    }
+    pressureReliefWorkItem = item
+    pressureReliefQueue.asyncAfter(deadline: .now() + delay, execute: item)
+  }
+
+  /// Safely pass up to 64 chars immediately before the cursor to librime's
+  /// `stoat_host_before` property so context_v2 / stoat_chars.bin / octagram
+  /// can disambiguate homophones when starting a composition mid-document.
+  /// Strictly skipped in secure (password) input fields; never logged.
+  private func syncHostContextBeforeComposition() {
+    guard preedit.isEmpty, session != 0, let client = client else { return }
+    guard !IsSecureEventInputEnabled() else {
+      if lastHostBefore != "" {
+        lastHostBefore = ""
+        rimeAPI.set_property(session, "stoat_host_before", "")
+      }
+      return
+    }
+    let sel = client.selectedRange()
+    guard sel.location != NSNotFound, sel.location > 0 else { return }
+    let start = max(0, sel.location - Self.maxHostContextChars)
+    let length = sel.location - start
+    guard length > 0,
+          let before = client.attributedSubstring(from: NSRange(location: start, length: length))?.string,
+          !before.isEmpty else {
+      return
+    }
+    if before != lastHostBefore {
+      lastHostBefore = before
+      before.withCString { cStr in
+        rimeAPI.set_property(session, "stoat_host_before", cStr)
+      }
+    }
   }
 
   func processKey(_ rimeKeycode: UInt32, modifiers rimeModifiers: UInt32) -> Bool {
     if let panel = NSApp.squirrelAppDelegate.panel {
-      if panel.linear != rimeAPI.get_option(session, "_linear") {
+      if cachedLinear != panel.linear {
         rimeAPI.set_option(session, "_linear", panel.linear)
+        cachedLinear = panel.linear
       }
-      if panel.vertical != rimeAPI.get_option(session, "_vertical") {
+      if cachedVertical != panel.vertical {
         rimeAPI.set_option(session, "_vertical", panel.vertical)
+        cachedVertical = panel.vertical
       }
     }
+    syncHostContextBeforeComposition()
 
     let handled = rimeAPI.process_key(session, Int32(rimeKeycode), Int32(rimeModifiers))
 
@@ -603,7 +661,9 @@ private extension SquirrelInputController {
     guard let client = client else { return }
     client.insertText(string, replacementRange: .empty)
     preedit = ""
+    lastHostBefore = nil
     hidePalettes()
+    Self.scheduleMemoryPressureRelief(delay: 10.0)
   }
 
   func show(preedit: String, selRange: NSRange, caretPos: Int) {
