@@ -1,3 +1,13 @@
+<a name="1.1.8.11"></a>
+## 1.1.8.11 (2026-12-20)
+
+### 手感與介面 | Typing Feel & Candidate UI
+- **完全對齊 `1.1.7.20` 空白鍵手感**：於 `bopomo_onion.schema.yaml` 移除 iOS 專用 `editor/bindings/space: noop` 與 `- predictor`，恢復 `- {accept: space, send: Return, when: paging}`。打完注音按空白立即上字且不再自動彈出下一詞預測框；連按空白正常輸入空白字元。
+- **候選視窗視覺與排版升級（`data/squirrel.yaml`）**：
+  - 改用 `PingFang TC` 16pt 主字體＋`SF Pro Text` 13pt 標籤＋`PingFang TC` 13pt 註解，移除標籤後多餘句點（`[label]  [candidate] [comment]`）。
+  - 圓角與留白：`corner_radius: 10`、`hilited_corner_radius: 6`、`border_height/width: 4`、`line_spacing: 7`、`spacing: 10`、`shadow_size: 2`、開啟 `show_paging: true`。
+  - `bopomo_onion` 每頁精簡為 `page_size: 6`，避免靠近視窗底部時裁切，左手 `QAZWSX` 快速選字。
+
 <a name="1.1.8.10"></a>
 ## 1.1.8.10 (2026-12-20)
 

@@ -43,18 +43,18 @@ style:
   # Whether to use a translucent background. Only visible when background color is transparent
   translucency: false
   # Enable to show small arrows that indicates if paging up/down is possible
-  show_paging: false
+  show_paging: true
 
-  corner_radius: 7
-  hilited_corner_radius: 0
-  border_height: -2
-  border_width: -2
+  corner_radius: 10
+  hilited_corner_radius: 6
+  border_height: 4
+  border_width: 4
   # Space between candidates in stacked layout
-  line_spacing: 5
+  line_spacing: 7
   # Space between preedit and candidates in non-inline mode
-  spacing: 8
+  spacing: 10
   # A number greater than 0 renders shadow around high-lighted candidate
-  shadow_size: 0
+  shadow_size: 2
   # Controls non-hililighted candidate background size, relative to highlighted
   # Nagetive means shrink, positive meas expand
   #surrounding_extra_expansion: 0
@@ -62,16 +62,16 @@ style:
   # format using %@ and %c is deprecated since 1.0, Squirrel 1.0
   # %@ is automatically expanded to "[candidate] [comment]"
   # and %c is replaced by "[label]"
-  candidate_format: '[label]. [candidate] [comment]'
+  candidate_format: '[label]  [candidate] [comment]'
 
   # adjust the base line of text
   #base_offset: 0
-  font_face: 'Avenir'
+  font_face: 'PingFang TC'
   font_point: 16
-  #label_font_face: 'Avenir'
-  #label_font_point: 12
-  #comment_font_face: 'Avenir'
-  #comment_font_point: 16
+  label_font_face: 'SF Pro Text'
+  label_font_point: 13
+  comment_font_face: 'PingFang TC'
+  comment_font_point: 13
 
 preset_color_schemes:
   native:
