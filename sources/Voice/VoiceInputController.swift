@@ -165,7 +165,7 @@ final class VoiceInputController {
     case .groq:      return settings.cleanupModel
     case .chatgpt:   return settings.cleanupChatGPTModel
     case .chatgptLiveWeb: return settings.cleanupChatGPTModel
-    case .geminiWeb: return settings.cleanupModel   // ignored by the web bridge
+    case .geminiWeb: return settings.cleanupGeminiModel   // ignored by the web bridge (follows account's active web model)
     }
   }
 

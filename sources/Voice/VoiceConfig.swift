@@ -129,7 +129,8 @@ struct VoiceSettings {
   var transcribePrompt: String = VoicePrompts.transcribeZhTW
   var cleanupEnabled: Bool = true
   var cleanupModel: String = "llama-3.3-70b-versatile"
-  var cleanupChatGPTModel: String = "gpt-6-luna"
+  var cleanupChatGPTModel: String = "gpt-6.3-astra"
+  var cleanupGeminiModel: String = "gemini-4-carbon"
   var cleanupPrompt: String = VoicePrompts.defaultCleanup
   var cleanupLanguage: String = "zh-TW"
   var maxRecordingSeconds: Int = 60
@@ -175,6 +176,7 @@ enum VoiceConfig {
     case cleanupEnabled = "voice.cleanupEnabled"
     case cleanupModel = "voice.cleanupModel"
     case cleanupChatGPTModel = "voice.cleanupChatGPTModel"
+    case cleanupGeminiModel = "voice.cleanupGeminiModel"
     case cleanupPrompt = "voice.cleanupPrompt"
     case cleanupLanguage = "voice.cleanupLanguage"
     case maxRecordingSeconds = "voice.maxRecordingSeconds"
@@ -222,6 +224,7 @@ enum VoiceConfig {
     s.cleanupEnabled = bool(.cleanupEnabled, "voice_input/cleanup/enabled", s.cleanupEnabled)
     s.cleanupModel = str(.cleanupModel, "voice_input/cleanup/model", s.cleanupModel)
     s.cleanupChatGPTModel = str(.cleanupChatGPTModel, "voice_input/cleanup/chatgpt_model", s.cleanupChatGPTModel)
+    s.cleanupGeminiModel = str(.cleanupGeminiModel, "voice_input/cleanup/gemini_model", s.cleanupGeminiModel)
     s.cleanupPrompt = str(.cleanupPrompt, "voice_input/cleanup/prompt",
                           VoicePrompts.cleanupDefault(language: s.transcribeLanguage))
     s.cleanupLanguage = str(.cleanupLanguage, "voice_input/cleanup/language",

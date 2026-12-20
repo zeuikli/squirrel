@@ -459,7 +459,8 @@ voice_input:
   cleanup:
     enabled: true
     model: llama-3.3-70b-versatile    # Groq cleanup 模型
-    # chatgpt_model: gpt-6-luna       # ChatGPT 後端 cleanup 模型（可選 gpt-6-luna / gpt-6.1-terra / gpt-6.2-sol / gpt-6.3-astra）
+    # chatgpt_model: gpt-6.3-astra    # ChatGPT 後端 cleanup 模型（可選 gpt-6.3-astra / gpt-6.2-sol / gpt-6.1-terra / gpt-6-luna）
+    # gemini_model: gemini-4-carbon   # Gemini 模型設定（可選 gemini-4-carbon / gemini-4-neon / gemini-4-hydrogen / gemini-3.8-flash；網頁端 bridge 會自動跟隨帳號目前模型）
     # prompt: 自訂 cleanup system prompt；zh 預設台灣正體整理規則、其他語言預設語言中立版（SPEC §20）
     # language: 省略時依 transcribe/language 派生（zh → zh-TW）
   max_recording_seconds: 60
