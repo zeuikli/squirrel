@@ -3,7 +3,8 @@
 
 ### 手感與介面 | Typing Feel & Candidate UI
 - **完全對齊 `1.1.7.20` 空白鍵手感**：於 `bopomo_onion.schema.yaml` 移除 iOS 專用 `editor/bindings/space: noop` 與 `- predictor`，恢復 `- {accept: space, send: Return, when: paging}`。打完注音按空白立即上字且不再自動彈出下一詞預測框；連按空白正常輸入空白字元。
-- **全部 23 組內建主題全面升級對應 macOS 介面**：新增 `macos_light`（Tahoe Light）與 `macos_dark`（Tahoe Dark）預設自動跟隨系統淺／深色切換；全主題統一升級為 `display_p3` 色域、`corner_radius: 10`、`hilited_corner_radius: 6`、`border_height/width: 4`、`PingFang TC` / `SF Pro Text` 字體與柔和半透明質感。
+- **全部 23 組內建主題（保留官方原色）**：還原官方 `rime/squirrel` 的 21 組原作者主題配色，並保留新增的 `macos_light`（Tahoe Light）與 `macos_dark`（Tahoe Dark）預設自動跟隨系統淺／深色切換。
+- **語音設定加入 STT 性價比推薦選單（`VoiceSettingsView.swift`）**：新增 Groq `whisper-large-v3-turbo` / `whisper-large-v3` 模型切換選單、2026/12 各家 STT 每小時價格對照與「套用 Groq Turbo / Groq Large-v3 / Gemini Web」一鍵按鈕。
 - **候選視窗視覺與排版升級（`data/squirrel.yaml`）**：
   - 改用 `PingFang TC` 16pt 主字體＋`SF Pro Text` 13pt 標籤＋`PingFang TC` 13pt 註解，移除標籤後多餘句點（`[label]  [candidate] [comment]`）。
   - 圓角與留白：`corner_radius: 10`、`hilited_corner_radius: 6`、`border_height/width: 4`、`line_spacing: 7`、`spacing: 10`、`shadow_size: 2`、開啟 `show_paging: true`。

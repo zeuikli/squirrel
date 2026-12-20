@@ -17,6 +17,7 @@ final class VoiceSettingsModel: ObservableObject {
   @Published var backend: VoiceBackend
   @Published var trigger: VoiceTriggerKind
   @Published var transcribeLanguage: String
+  @Published var transcribeModel: String
   @Published var transcribePromptText: String
   @Published var cleanupPromptText: String
   @Published var cleanupEnabled: Bool
@@ -49,6 +50,7 @@ final class VoiceSettingsModel: ObservableObject {
     hotkeyEngine = s.hotkeyEngine
     trigger = s.trigger
     transcribeLanguage = s.transcribeLanguage
+    transcribeModel = s.transcribeModel
     transcribePromptText = s.transcribePrompt
     cleanupPromptText = s.cleanupPrompt
     cleanupEnabled = s.cleanupEnabled
@@ -112,6 +114,7 @@ final class VoiceSettingsModel: ObservableObject {
     VoiceConfig.set(.hotkeyEngine, hotkeyEngine)
     VoiceConfig.set(.trigger, trigger.rawValue)
     VoiceConfig.set(.transcribeLanguage, transcribeLanguage)
+    VoiceConfig.set(.transcribeModel, transcribeModel)
     VoiceConfig.set(.cleanupEnabled, cleanupEnabled)
     VoiceConfig.set(.maxRecordingSeconds, maxRecordingSeconds)
     VoiceConfig.set(.playSounds, playSounds)
@@ -365,11 +368,46 @@ struct VoiceSettingsView: View {
           }
           SecureField(NSLocalizedString("API key", comment: "Voice settings"), text: $model.groqKeyField,
                       prompt: Text(NSLocalizedString("Paste your Groq API key", comment: "Voice settings")))
+          Picker(NSLocalizedString("Transcribe model", comment: "Voice settings"), selection: $model.transcribeModel) {
+            Text("whisper-large-v3-turbo（$0.04/hr · 性價比冠軍）").tag("whisper-large-v3-turbo")
+            Text("whisper-large-v3（$0.111/hr · 繁中更準）").tag("whisper-large-v3")
+            if model.transcribeModel != "whisper-large-v3-turbo" && model.transcribeModel != "whisper-large-v3" {
+              Text("Custom (\(model.transcribeModel))").tag(model.transcribeModel)
+            }
+          }
           HStack {
             Button(NSLocalizedString("Save key", comment: "Voice settings")) { model.saveGroqKey() }
               .disabled(model.groqKeyField.isEmpty)
             Button(NSLocalizedString("Clear", comment: "Voice settings")) { model.clearGroqKey() }
           }
+        }
+      }
+
+      Section(NSLocalizedString("STT 模型推薦（2026/12 依性價比排序）", comment: "Voice settings")) {
+        VStack(alignment: .leading, spacing: 6) {
+          Group {
+            Text("• chatgpt / gemini_web — $0（吃既有訂閱，邊際 API 成本為 0）")
+            Text("• Groq whisper-large-v3-turbo — $0.04/hr ⭐ 付費性價比第一（預設）")
+            Text("• Gemini 3.8 Flash 音訊 — $0.0675/hr（2027/1 起 $0.135/hr，可轉錄＋潤稿）")
+            Text("• Groq whisper-large-v3 — $0.111/hr（完整版，繁中專名更準）")
+            Text("• OpenAI gpt-4o-mini-transcribe ~$0.18/hr｜Deepgram Nova-3 $0.26/hr｜gpt-transcribe $0.27/hr")
+          }
+          .font(.footnote)
+          .foregroundColor(.secondary)
+          HStack(spacing: 8) {
+            Button("套用 Groq Turbo") {
+              model.backend = .groq
+              model.transcribeModel = "whisper-large-v3-turbo"
+            }
+            Button("套用 Groq Large-v3") {
+              model.backend = .groq
+              model.transcribeModel = "whisper-large-v3"
+            }
+            Button("套用 Gemini Web") {
+              model.backend = .geminiWeb
+            }
+          }
+          .padding(.top, 2)
         }
       }
 
@@ -487,6 +525,7 @@ struct VoiceSettingsView: View {
     .onChange(of: model.hotkeyEngine) { _ in model.save() }
     .onChange(of: model.trigger) { _ in model.save() }
     .onChange(of: model.transcribeLanguage) { _ in model.languageChanged() }
+    .onChange(of: model.transcribeModel) { _ in model.save() }
     .onChange(of: model.transcribePromptText) { _ in model.savePromptsDebounced() }
     .onChange(of: model.cleanupPromptText) { _ in model.savePromptsDebounced() }
     .onChange(of: model.cleanupEnabled) { _ in model.save() }
