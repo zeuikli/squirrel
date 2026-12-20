@@ -25,10 +25,10 @@ status_icon:
   show: true
 
 style:
-  color_scheme: macos_light
-  color_scheme_dark: macos_dark
-  # Optional: switch back to pure system colors anytime:
-  #color_scheme: native
+  color_scheme: native
+  # Optional: switch to the added macOS Tahoe Light/Dark pair:
+  #color_scheme: macos_light
+  #color_scheme_dark: macos_dark
 
   # horizontal is Deprecated since 0.36, Squirrel 0.15, removed since 1.0.1
   candidate_list_layout: stacked  # stacked | linear
