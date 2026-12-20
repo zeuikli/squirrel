@@ -40,6 +40,7 @@ final class SquirrelInputController: IMKInputController {
   private var cachedVertical: Bool?
   private var cachedChordTyping: Bool?
   private var lastHostBefore: String?
+  private var savedAsciiModeBeforeSecure: Bool?
   private static let maxHostContextChars = 64
   private static let pressureReliefQueue = DispatchQueue(label: "org.squirrel.malloc-relief", qos: .utility)
   private static var pressureReliefWorkItem: DispatchWorkItem?
@@ -421,6 +422,7 @@ private extension SquirrelInputController {
     cachedVertical = nil
     cachedChordTyping = nil
     lastHostBefore = nil
+    savedAsciiModeBeforeSecure = nil
 
     if session != 0 {
       updateAppOptions()
@@ -453,6 +455,7 @@ private extension SquirrelInputController {
     cachedVertical = nil
     cachedChordTyping = nil
     lastHostBefore = nil
+    savedAsciiModeBeforeSecure = nil
     clearChord()
     Self.scheduleMemoryPressureRelief(delay: 2.0)
   }
@@ -473,12 +476,24 @@ private extension SquirrelInputController {
   /// Strictly skipped in secure (password) input fields; never logged.
   private func syncHostContextBeforeComposition() {
     guard preedit.isEmpty, session != 0, let client = client else { return }
-    guard !IsSecureEventInputEnabled() else {
+    if IsSecureEventInputEnabled() {
       if lastHostBefore != "" {
         lastHostBefore = ""
         rimeAPI.set_property(session, "stoat_host_before", "")
       }
+      if savedAsciiModeBeforeSecure == nil {
+        let wasAscii = rimeAPI.get_option(session, "ascii_mode")
+        savedAsciiModeBeforeSecure = wasAscii
+        if !wasAscii {
+          rimeAPI.set_option(session, "ascii_mode", true)
+        }
+      }
       return
+    } else if let restoreAscii = savedAsciiModeBeforeSecure {
+      savedAsciiModeBeforeSecure = nil
+      if !restoreAscii {
+        rimeAPI.set_option(session, "ascii_mode", false)
+      }
     }
     let sel = client.selectedRange()
     guard sel.location != NSNotFound, sel.location > 0 else { return }

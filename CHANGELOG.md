@@ -1,3 +1,12 @@
+<a name="1.1.8.10"></a>
+## 1.1.8.10 (2026-12-20)
+
+### 新功能 | Features
+- **中英混合輸入**：於 `bopomo_onion.schema.yaml` 啟用 `recognizer/patterns/uppercase`（`^[A-Z][-_+.'0-9A-Za-z]*$`），搭配既有 `url:` / `email:` 與 `Shift_L: inline_ascii`，直接輸入 `GitHub`、`API`、`Swift`、`https://...` 等英文與網址無需手動切換輸入法。
+- **英文自動切換模式**：
+  - `data/squirrel.yaml` 的 `app_options` 補齊現代開發與啟動器 App 自動切至英文：`Cursor`、`Ghostty`、`Warp`、`Kitty`、`WezTerm`、`Raycast`、`1Password`、`Passwords`、`Keychain Access`。
+  - `SquirrelInputController.swift` 偵測 `IsSecureEventInputEnabled()`（密碼／安全輸入欄）時自動暫切英文，離開後自動還原原本中英狀態。
+
 <a name="1.1.8.9"></a>
 ## 1.1.8.9 (2026-12-20)
 
