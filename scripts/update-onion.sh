@@ -126,6 +126,43 @@ for f in "${FILES[@]}"; do
   fi
 done
 
+# ChiaKey is the local replacement for Onion's Chinese lexical tables. Keep
+# foreign-language / phonetic-mix tables, but remove the Chinese-only imports
+# from both root bopomofo dictionaries after each upstream refresh.
+python3 - "$DST/bopomo_onionplus.extended.dict.yaml" "$DST/bo_mixin.extended.dict.yaml" <<'PY'
+from pathlib import Path
+import sys
+
+replaced_tables = {"terra_pinyin_onion", "terra_pinyin_onion_add", "phrases.chtp", "phrases.cht_en_w"}
+for name in sys.argv[1:]:
+    path = Path(name)
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    if not any(line.strip() == "import_tables:" for line in lines):
+        raise SystemExit(f"error: {path} has no import_tables section")
+    updated = []
+    in_imports = False
+    has_chiakey = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped == "import_tables:":
+            in_imports = True
+            updated.append(line)
+            continue
+        if in_imports and stripped and not line[:1].isspace():
+            in_imports = False
+        if in_imports and stripped.startswith("-"):
+            table = stripped[1:].split("#", 1)[0].strip()
+            if table in replaced_tables:
+                continue
+            if table == "chiakey":
+                has_chiakey = True
+        updated.append(line)
+    if not has_chiakey:
+        marker = next(index for index, line in enumerate(updated) if line.strip() == "import_tables:")
+        updated.insert(marker + 1, "  - chiakey  # local research lexicon replaces Onion Chinese tables\n")
+    path.write_text("".join(updated), encoding="utf-8")
+PY
+
 # lua processors / opencc data (whole directories, minus backups).
 rsync -a --delete --exclude '*_original*' "$RIMEFILES/lua/" "$DST/lua/"
 rsync -a --delete --exclude '*_original*' "$RIMEFILES/opencc/" "$DST/opencc/"
