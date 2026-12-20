@@ -1,0 +1,65 @@
+# 四源融合詞庫（Stoat + 洋蔥 Plus + ChiaKey + Apple）vs Project Key 實測報告
+
+測試日期：2026-12-20  
+引擎：`librime 1.19.0`（`Squirrel.app` 內建）｜方案：`bopomo_onion`  
+評測集：`e4-pk-compare-20261215`（**3,376 句**，與 Project Key A/B/C 同集完全對照）
+
+> [!CAUTION]
+> **授權與散布邊界**：本報告僅上傳可重現的融合腳本與測試數據，**不包含** `apple_zh_hant.dict.yaml`、`chiakey.dict.yaml` 或任何合成後的 `.dict.yaml` / `.table.bin`。Apple 系統詞庫與 ChiaKey（CC BY-NC 4.0）僅限個人本機研究與測試使用。
+
+## 1. 四個來源版本（皆採最新）
+
+| 順序 | 來源 | 版本 / 來源 | 納入方式 | 貢獻列數 |
+| ---: | --- | --- | --- | ---: |
+| 1 | **Stoat** | `Squirrel.app` 2026-12-20 `stoat_lexicon` | 主權重錨點（**LAST-WINS**，保留 `stoat_taiwan`/`stoat_modern` 18 筆覆蓋） | 455,318 |
+| 2 | **洋蔥 Plus** | `oniondelta/Onion_Rime_Files` `origin/main` (`2a9114b`) | 僅補缺失詞（FIRST-WINS） | +528,151 |
+| 3 | **ChiaKey** | `chiakich/ChiaKey-Lexicon` Release `2026.12.1` | 僅補缺失詞（FIRST-WINS） | +109,714 |
+| 4 | **Apple** | `apple_zh_hant.dict.yaml` (`2026.11.09`) | 僅補缺失詞（FIRST-WINS） | +88,423 |
+| — | **合計** | `fused4_best`（33.29 MB `.dict.yaml` / 34 MB `.table.bin`） | `vocabulary: stoat_frequency`, `max_phrase_length: 1` | **1,181,606** |
+
+## 2. 3,376 句對照成績總表
+
+| 系統 | 詞條數 | 整句一致 | 正確率 | CER | p50 / p95 延遲 | 相較 `stoat_live` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `pk_A_full`（Project Key 純詞庫） | — | 2,560 / 3,376 | 75.83% | 4.16% | — | — |
+| `pk_B_full`（Project Key bigram+chars） | — | 2,925 / 3,376 | 86.64% | 2.22% | — | — |
+| `pk_C_full`（Project Key + SentenceModel） | — | 3,202 / 3,376 | 94.85% | 0.85% | — | — |
+| `stoat_zy_full`（2026-12-15 基準） | — | 2,880 / 3,376 | 85.31% | 2.38% | — | — |
+| `stoat_live`（2026-12-20 實機版） | 455,318 | **2,904 / 3,376** | **86.02%** | **2.27%** | 31.75 / 92.77 ms | baseline |
+| `fused4_v1`（舊 `stoat_all` + 洋蔥原權重） | 1,152,803 | 2,886 / 3,376 | 85.49% | 2.34% | 39.11 / 100.92 ms | +6 / -24 (-18) |
+| `fused4_v2_flat1`（舊 `stoat_all` + flat `1`） | 1,152,803 | 2,883 / 3,376 | 85.40% | 2.43% | 41.48 / 137.24 ms | +7 / -28 (-21) |
+| `fused4_v3_sqrt`（舊 `stoat_all` + ChiaKey `sqrt`） | 1,152,803 | 2,870 / 3,376 | 85.01% | 2.49% | 41.47 / 136.54 ms | +9 / -43 (-34) |
+| `live_w1`（live Stoat 先見為準 + `w=1`） | 1,181,606 | 2,888 / 3,376 | 85.55% | 2.40% | 45.75 / 135.75 ms | +4 / -20 (-16) |
+| `live_w0`（live Stoat 先見為準 + `w=0`） | 1,181,606 | 2,895 / 3,376 | 85.75% | 2.30% | 45.49 / 138.17 ms | +0 / -9 (-9) |
+| `best_w1`（LAST-WINS Stoat + `w=1`） | 1,181,606 | 2,896 / 3,376 | 85.78% | 2.37% | 30.80 / 81.42 ms | +4 / -12 (-8) |
+| **`fused4_best`（`best_w0`: LAST-WINS Stoat + `w=0`）** | **1,181,606** | **2,904 / 3,376** | **86.02%** | **2.27%** | **30.79 / 81.31 ms** | **+0 / -0 (0 退步)** |
+
+## 3. 關鍵發現
+
+1. **是否超越 Project Key？**
+   - **大幅超越 `Project Key A`（純詞庫）**：**86.02% vs 75.83%（+10.19%）**。
+   - **略落後 `Project Key B`（bigram + chars）**：86.02% vs 86.64%（**-0.62%，差 21 句**）。
+   - **明顯落後 `Project Key C`（+ SentenceModel）**：86.02% vs 94.85%（**-8.83%**）— 決定性差距在於整句語意模型（SentenceModel），而非詞庫規模。
+2. **為何 `LAST-WINS` + `fallback_weight=0` 是最佳組合？**
+   - `stoat_taiwan.dict.yaml` 在匯入順序中排在 `stoat_phrases.dict.yaml` 之後（例如 `訂位`: `50 → 700`、`訂了`: `46 → 400`），修正為 `LAST-WINS` 後立刻消除了 `live_w0` 的全部 9 句退步。
+   - 補齊權重設為 `0` 可保留 +726,288 筆新詞覆蓋（總計 **1,181,606 筆**），同時達成 **+0 / -0 零退步**與更佳的 p50/p95 延遲（**30.79 / 81.31 ms**，優於 `stoat_live` 的 31.75 / 92.77 ms）。
+   - `w=1` 雖帶來 +4 句改善（例如「他跟她求婚了」、「郵局寄東西」、「冰美式」、「大份的」），但也造成 -12 句退步（例如「招牌式」、「嘉黎」、「田肚」、「再生器」、「超類的」）。
+
+## 4. Stoat Keyboard（iOS）適用性評估
+
+- **不建議直接打包進 Stoat Keyboard**：
+  1. **授權阻擋**：Apple 詞庫禁止散布；ChiaKey 為 CC BY-NC 4.0（不適合商業 App Store / IAP）；洋蔥 Plus 為 CC BY-SA。
+  2. **體積與記憶體風險**：`.table.bin` 從 14 MB 放大至 **34 MB（2.43×）**，不利於 iOS Keyboard Extension 的 Jetsam 記憶體與冷啟動限制。
+  3. **效益邊際**：單靠擴大詞庫無法跨越與 Project Key B/C 的差距。
+- **建議用途**：僅作為本機 macOS Squirrel 個人版詞庫，以及替 Stoat 挑選「缺失且經獨立驗證」台灣常用詞的參考差集池。
+
+## 5. 本機重現方式
+
+```sh
+python3 scripts/merge-4source-lexicon.py \
+  --out "$HOME/Library/Rime/fused4_best.dict.yaml" \
+  --onion-terra /path/to/terra_pinyin_onion.dict.yaml \
+  --onion-phrases /path/to/phrases.chtp.dict.yaml \
+  --chiakey /path/to/chiakey-2026.12.1.dict.yaml \
+  --fallback-weight 0
+```
