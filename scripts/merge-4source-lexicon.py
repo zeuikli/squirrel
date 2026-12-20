@@ -54,6 +54,11 @@ def main() -> None:
     parser.add_argument("--onion-phrases", required=True)
     parser.add_argument("--chiakey", required=True)
     parser.add_argument(
+        "--chiakey-supplement-out",
+        default="",
+        help="Write missing ChiaKey entries as a standalone supplement .dict.yaml instead of baking into --out",
+    )
+    parser.add_argument(
         "--include-apple",
         action="store_true",
         help="Opt-in ONLY: include Apple system lexicon (prohibited for redistribution)",
@@ -103,11 +108,31 @@ def main() -> None:
 
     add_fallback("onion", Path(args.onion_terra))
     add_fallback("onion", Path(args.onion_phrases))
-    add_fallback("chiakey", Path(args.chiakey))
+
+    chiakey_supplement: list[tuple[str, str, str]] = []
+    if args.chiakey_supplement_out:
+        chiakey_path = Path(args.chiakey)
+        if not chiakey_path.exists():
+            raise FileNotFoundError(chiakey_path)
+        seen_supp: set[tuple[str, str]] = set()
+        for text, code, _ in iter_dict_rows(chiakey_path):
+            key = (text, code)
+            if key in entries or key in seen_supp:
+                continue
+            seen_supp.add(key)
+            chiakey_supplement.append((text, code, args.fallback_weight))
+        counts["chiakey_supplement"] = len(chiakey_supplement)
+        del counts["chiakey"]
+    else:
+        add_fallback("chiakey", Path(args.chiakey))
+
     if args.include_apple:
         add_fallback("apple", Path(args.apple))
 
-    source_label = "Stoat/Onion/ChiaKey/Apple" if args.include_apple else "Stoat/Onion/ChiaKey (Apple excluded)"
+    if args.chiakey_supplement_out:
+        source_label = "Stoat/Onion/Apple (ChiaKey split to supplement)" if args.include_apple else "Stoat/Onion (Apple excluded, ChiaKey split to supplement)"
+    else:
+        source_label = "Stoat/Onion/ChiaKey/Apple" if args.include_apple else "Stoat/Onion/ChiaKey (Apple excluded)"
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     header = [
@@ -137,6 +162,30 @@ def main() -> None:
         + ", ".join(f"{k}={v:,}" for k, v in counts.items())
         + f" (stoat_overrides={overridden:,})"
     )
+
+    if args.chiakey_supplement_out:
+        supp_path = Path(args.chiakey_supplement_out)
+        supp_path.parent.mkdir(parents=True, exist_ok=True)
+        supp_header = [
+            "# Rime dictionary",
+            "# encoding: utf-8",
+            "# Optional ChiaKey missing-word supplement (CC BY-NC 4.0 — personal/non-commercial use only).",
+            "# Contains ONLY entries absent from Stoat + Onion Plus; do NOT commit or redistribute.",
+            f"# fallback_weight={args.fallback_weight}",
+            "---",
+            f"name: {supp_path.name.removesuffix('.dict.yaml')}",
+            'version: "2026.12.1"',
+            "sort: by_weight",
+            "...",
+        ]
+        with supp_path.open("w", encoding="utf-8") as fh:
+            fh.write("\n".join(supp_header) + "\n")
+            for text, code, weight in chiakey_supplement:
+                fh.write(f"{text}\t{code}\t{weight}\n" if weight else f"{text}\t{code}\n")
+        print(
+            f"Wrote supplement {supp_path} ({len(chiakey_supplement):,} rows, "
+            f"{supp_path.stat().st_size/1024/1024:.2f} MB)"
+        )
 
 
 if __name__ == "__main__":
