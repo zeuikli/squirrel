@@ -147,6 +147,18 @@ jobs:
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
+      - name: Bundle inline_en (60K a-z balanced) & local zh-EN Lua/configs
+        run: |
+          SS="build/Build/Products/Release/Squirrel.app/Contents/SharedSupport"
+          mkdir -p "$SS/lua"
+          python3 scripts/build-inline-en.py --max-words 60000 --out "$SS/inline_en.dict.yaml"
+          cp -f config/inline_en_hot.txt "$SS/inline_en_hot.txt"
+          cp -f config/inline_en.schema.yaml "$SS/inline_en.schema.yaml"
+          cp -f config/default.custom.yaml "$SS/default.custom.yaml"
+          cp -f config/bopomo_onion.custom.yaml "$SS/bopomo_onion.custom.yaml"
+          cp -f config/lua/auto_split_en.lua config/lua/en_only_when_exact.lua config/lua/en_prefix_hint.lua "$SS/lua/"
+          rm -rf "$SS/build"
+
       - name: Assemble DMG
         run: scripts/make-dmg.sh "package/Squirrel-custom-${{ steps.ver.outputs.version }}.dmg"
 
