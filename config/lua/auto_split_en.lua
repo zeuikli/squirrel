@@ -128,15 +128,34 @@ local function append_custom_phrase(text, code)
   return true
 end
 
--- True when s looks like a URL, email, file path, code identifier, version, or time
--- (e.g. google.com, foo_bar, user@site.io, 12:30, v1.2.3, https://...)
+-- True when s looks like a URL, email, file path, code identifier, version, or time.
+-- CRITICAL: On Daqian Zhuyin, "." is the ㄡ vowel key (e.g. b0c.j = 然後+輸)!
+-- NEVER match generic "%a%.%a" — only match unambiguous non-Zhuyin chars (_ : @ ://)
+-- or real domain/file extensions (.com, .io, .py, .yaml, ...).
+local KNOWN_EXT = {
+  com = true, org = true, net = true, io = true, dev = true, ai = true,
+  tw = true, gov = true, edu = true, app = true, me = true, co = true,
+  cn = true, jp = true, uk = true, xyz = true, info = true, biz = true,
+  py = true, js = true, ts = true, jsx = true, tsx = true, md = true,
+  sh = true, go = true, rs = true, swift = true, kt = true, java = true,
+  yaml = true, yml = true, json = true, toml = true, xml = true, sql = true,
+  html = true, css = true, txt = true, pdf = true, png = true, jpg = true,
+  jpeg = true, gif = true, svg = true, zip = true, dmg = true, log = true,
+  lua = true, csv = true, tsv = true, bin = true,
+}
 local function is_passthrough_ascii(s)
-  if not s or #s < 2 then return false end
+  if not s or #s < 3 then return false end
   if not s:match("^[A-Za-z0-9%._:/@%-]+$") then return false end
-  return s:find("[_:@]") ~= nil
-    or s:find("%a%.%a") ~= nil
-    or s:find("%d%.%d") ~= nil
-    or s:find("://") ~= nil
+  -- Unambiguous non-Zhuyin separators: _, :, @, ://
+  if s:find("[_:@]") ~= nil or s:find("://") ~= nil then
+    return true
+  end
+  -- Real domain or file extension (must have >= 2 alnum chars before the dot)
+  local base, ext = s:match("^([A-Za-z0-9%-][A-Za-z0-9%.%-]+)%.([A-Za-z][A-Za-z0-9]*)$")
+  if base and ext and KNOWN_EXT[ext:lower()] then
+    return true
+  end
+  return false
 end
 
 function M.func(key, env)
