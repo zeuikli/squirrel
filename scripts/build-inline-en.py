@@ -276,15 +276,21 @@ def main() -> None:
         cap = typo[:1].upper() + typo[1:]
         add(fix, cap)
 
-    # 3. Clean ECDICT words (len >= 4, pure ASCII alpha/-/_/')
-    # Prioritize pure-alpha lowercase words of practical length (4..14) when capped,
-    # keeping 100% of TECH_CANONICAL and TYPO_FIXES above.
-    extra_count = 0
+    # 3. Clean ECDICT words (len >= 4) across ALL letters a-z.
+    # When --max-words > 0, DO NOT truncate alphabetically (easy_en_lower.dict.yaml is
+    # sorted A->Z with no weights!). Instead, intersect with /usr/share/dict/words (when
+    # available) and prioritize shorter everyday words (4..12 chars) across all 26 letters.
     cap = args.max_words
+    web2: set[str] | None = None
+    if cap > 0 and Path("/usr/share/dict/words").exists():
+        web2 = {
+            w.strip().lower()
+            for w in Path("/usr/share/dict/words").read_text(encoding="utf-8", errors="ignore").splitlines()
+            if w.strip().isalpha()
+        }
+    candidates: list[tuple[str, str]] = []
     onion_dir = Path(args.onion_dir)
     for src_name in ("easy_en_lower.dict.yaml", "easy_en_upper.dict.yaml"):
-        if cap > 0 and extra_count >= cap:
-            break
         src = onion_dir / src_name
         if not src.exists():
             continue
@@ -300,22 +306,26 @@ def main() -> None:
             text, code = text.strip(), code.strip()
             if not text or not code or not text.isascii():
                 continue
-            if len(text) < 4 or (cap > 0 and len(text) > 14):
+            if len(text) < 4 or (cap > 0 and len(text) > 12):
                 continue
             if cap > 0:
                 if not text.isalpha():
+                    continue
+                if web2 is not None and text.lower() not in web2:
                     continue
             elif not all(ch.isalpha() or ch in "-_'" for ch in text):
                 continue
             # If this word has a canonical tech casing, skip the raw lowercase duplicate
             if code.lower() in TECH_CANONICAL and text.lower() == code.lower():
                 continue
-            before = len(rows)
-            add(text, code)
-            if len(rows) > before:
-                extra_count += 1
-                if cap > 0 and extra_count >= cap:
-                    break
+            candidates.append((text, code))
+
+    if cap > 0:
+        # Shorter everyday words first across ALL letters a-z (no A-D cutoff!)
+        candidates.sort(key=lambda tc: (len(tc[0]), tc[0].lower()))
+        candidates = candidates[:cap]
+    for text, code in candidates:
+        add(text, code)
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
