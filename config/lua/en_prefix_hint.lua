@@ -26,8 +26,8 @@ local function load_hot()
     local text, code = line:match("^([^\t]+)\t([^\t]+)")
     if text and code then
       local cl = code:lower()
-      if #cl >= 2 and cl:match("^[a-z]+$") and not seen[text] then
-        seen[text] = true
+      if #cl >= 2 and cl:match("^[a-z]+$") and not seen[text .. "\t" .. cl] then
+        seen[text .. "\t" .. cl] = true
         local b = cl:sub(1, 1)
         local arr = buckets[b]
         if not arr then
@@ -59,18 +59,21 @@ function M.init(env)
 end
 
 function M.func(input, seg, env)
-  -- Support len >= 2 so backspacing from e.g. "pro" -> "pr" -> "p" + re-typing
-  -- immediately resumes EN? hints, auto-correction, and EN✦ completion!
-  if not env.buckets or #input < 2 or not input:match("^[A-Za-z]+$") then
+  -- Require len >= 3: 2-letter inputs are almost always abbreviations the user means
+  -- literally (PR, UI, OS, ID, ...); hinting a 5-letter word there (pr -> press) gets
+  -- committed by accident. Longer prefixes still hint / auto-correct / complete.
+  if not env.buckets or #input < 3 or not input:match("^[A-Za-z]+$") then
     return
   end
   local low = input:lower()
   local arr = env.buckets[low:sub(1, 1)]
   if not arr then return end
   local matches = {}
+  local shown = {}
   for i = 1, #arr do
     local item = arr[i]
-    if item.code:sub(1, #low) == low and item.code ~= low then
+    if item.code:sub(1, #low) == low and item.code ~= low and not shown[item.text] then
+      shown[item.text] = true
       matches[#matches + 1] = item
       if #matches >= 3 then
         break
