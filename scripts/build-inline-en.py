@@ -246,6 +246,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(Path.home() / "Library/Rime/inline_en.dict.yaml"))
     parser.add_argument("--onion-dir", default="/Users/zeuik/squirrel/data/onion")
+    parser.add_argument("--max-words", type=int, default=60000, help="Cap extra ECDICT words (0=unlimited); keeps all tech/typos")
     args = parser.parse_args()
 
     zh_syllables = valid_bopomofo_syllables()
@@ -276,8 +277,14 @@ def main() -> None:
         add(fix, cap)
 
     # 3. Clean ECDICT words (len >= 4, pure ASCII alpha/-/_/')
+    # Prioritize pure-alpha lowercase words of practical length (4..14) when capped,
+    # keeping 100% of TECH_CANONICAL and TYPO_FIXES above.
+    extra_count = 0
+    cap = args.max_words
     onion_dir = Path(args.onion_dir)
     for src_name in ("easy_en_lower.dict.yaml", "easy_en_upper.dict.yaml"):
+        if cap > 0 and extra_count >= cap:
+            break
         src = onion_dir / src_name
         if not src.exists():
             continue
@@ -293,12 +300,22 @@ def main() -> None:
             text, code = text.strip(), code.strip()
             if not text or not code or not text.isascii():
                 continue
-            if len(text) < 4 or not all(ch.isalpha() or ch in "-_'" for ch in text):
+            if len(text) < 4 or (cap > 0 and len(text) > 14):
+                continue
+            if cap > 0:
+                if not text.isalpha():
+                    continue
+            elif not all(ch.isalpha() or ch in "-_'" for ch in text):
                 continue
             # If this word has a canonical tech casing, skip the raw lowercase duplicate
             if code.lower() in TECH_CANONICAL and text.lower() == code.lower():
                 continue
+            before = len(rows)
             add(text, code)
+            if len(rows) > before:
+                extra_count += 1
+                if cap > 0 and extra_count >= cap:
+                    break
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
