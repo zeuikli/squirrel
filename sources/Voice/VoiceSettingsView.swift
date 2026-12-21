@@ -108,6 +108,19 @@ final class VoiceSettingsModel: ObservableObject {
     }
   }
 
+  @Published var permissionResetStatus = ""
+
+  /// Remove the stale TCC entries and request every permission again.
+  func resetAndRegrantPermissions() {
+    permissionResetStatus = NSLocalizedString("Resetting…", comment: "Voice settings")
+    PermissionsManager.resetAndRegrant { [weak self] in
+      self?.permissionResetStatus = NSLocalizedString(
+        "Reset done — approve the prompts (or toggle Squirrel on in System Settings), then reopen this window.",
+        comment: "Voice settings")
+      self?.refreshPermissions()
+    }
+  }
+
   func save() {
     VoiceConfig.set(.enabled, enabled)
     VoiceConfig.set(.backend, backend.rawValue)
@@ -279,6 +292,17 @@ struct VoiceSettingsView: View {
             Button(NSLocalizedString("Grant microphone…", comment: "Voice settings")) {
               model.requestMicAccess()
             }
+          }
+        }
+        HStack {
+          Text(model.permissionResetStatus.isEmpty
+               ? NSLocalizedString("Toggle looks on but nothing works after a reinstall? Reset removes the stale entries and asks again.", comment: "Voice settings")
+               : model.permissionResetStatus)
+            .font(.footnote)
+            .foregroundColor(.secondary)
+          Spacer()
+          Button(NSLocalizedString("Reset & re-grant permissions", comment: "Voice settings")) {
+            model.resetAndRegrantPermissions()
           }
         }
         if !model.accessibilityTrusted {
