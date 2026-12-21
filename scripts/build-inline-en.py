@@ -340,6 +340,16 @@ def main() -> None:
         cap = typo[:1].upper() + typo[1:]
         add(fix, cap)
 
+    # 2b. Every exact (text == code) word of the hot hint list must also be typeable in full:
+    # the Lua hint translator never offers a word once it has been typed completely, so a word
+    # missing from this dictionary (workflow, endpoint, debug ...) would show nothing at all.
+    hot = Path(__file__).resolve().parent.parent / "config" / "inline_en_hot.txt"
+    if hot.exists():
+        for raw in hot.read_text(encoding="utf-8").splitlines():
+            text, _, code = raw.partition("\t")
+            if text and text == code and text.isalpha() and text.isascii() and len(text) >= 4:
+                add(text, code)
+
     # 3. Clean ECDICT words (len >= 4) across ALL letters a-z.
     # When --max-words > 0, DO NOT truncate alphabetically (easy_en_lower.dict.yaml is
     # sorted A->Z with no weights!). Instead, intersect with /usr/share/dict/words (when
