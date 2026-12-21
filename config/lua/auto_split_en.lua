@@ -99,9 +99,11 @@ function M.func(key, env)
   -- or non-alpha Zhuyin key (1,2,5,8,9,0,;,-,.,/,), applying case-insensitive auto-correction!
   if env.en_words and (TONES[ch] or ch == " " or ZHUYIN_NON_ALPHA[ch]) then
     -- CRITICAL: if the ENTIRE buffer is already a complete English word (e.g. "build"),
-    -- NEVER chop off its last letter (e.g. "buil" + "d ") on Space!
+    -- commit it directly on Space instead of splitting ("buil" + "d ") or falling into Zhuyin!
     if ch == " " and inp:match("^[A-Za-z]+$") and env.en_words[inp:lower()] then
-      return 2
+      ctx:clear()
+      env.engine:commit_text(env.en_words[inp:lower()])
+      return 1 -- kAccepted
     end
     if inp:match("^[A-Za-z0-9;,./%-]+$") then
       local min_zh = (ch == " ") and 1 or 0
