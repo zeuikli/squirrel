@@ -100,6 +100,18 @@ function M.init(env)
     end)
   end
   env.en_buckets = buckets
+  env.last_shift_ts = 0
+end
+
+-- True when s looks like a URL, email, file path, code identifier, version, or time
+-- (e.g. google.com, foo_bar, user@site.io, 12:30, v1.2.3, https://...)
+local function is_passthrough_ascii(s)
+  if not s or #s < 2 then return false end
+  if not s:match("^[A-Za-z0-9%._:/@%-]+$") then return false end
+  return s:find("[_:@]") ~= nil
+    or s:find("%a%.%a") ~= nil
+    or s:find("%d%.%d") ~= nil
+    or s:find("://") ~= nil
 end
 
 function M.func(key, env)
@@ -116,6 +128,36 @@ function M.func(key, env)
   end
 
   local kc = key.keycode
+
+  -- Feature A (Zhiyin-style double-Shift rescue):
+  -- Double-tapping Shift while composing immediately commits the raw ASCII buffer
+  -- (saves you when an English word was accidentally parsed as Zhuyin).
+  if kc == 0xffe1 or kc == 0xffe2 then
+    local now = os.time()
+    if env.last_shift_ts > 0 and (now - env.last_shift_ts) <= 1 then
+      env.last_shift_ts = 0
+      ctx:clear()
+      env.engine:commit_text(inp)
+      return 1 -- kAccepted
+    end
+    env.last_shift_ts = now
+    return 2
+  end
+
+  -- Feature B (Zhiyin/TronIn-style URL / email / identifier / time passthrough):
+  -- Keep typing google.com, foo_bar, user@gmail.com, 12:30, v1.2.3 without Zhuyin splitting!
+  if kc >= 0x21 and kc <= 0x7e then
+    local c = string.char(kc)
+    if (is_passthrough_ascii(inp) or is_passthrough_ascii(inp .. c)) and c:match("[A-Za-z0-9%._:/@%-]") then
+      ctx:push_input(c)
+      return 1 -- kAccepted
+    end
+  end
+  if (kc == 0x20 or kc == 0xff0d) and is_passthrough_ascii(inp) then
+    ctx:clear()
+    env.engine:commit_text(inp)
+    return 1 -- kAccepted
+  end
 
   -- Case 0 (0c-style Tab completion): on pure ASCII input, pressing Tab completes:
   --   1. The top typo / canonical-casing fix if inp is an exact typo (e.g. "gihub" -> "GitHub")
