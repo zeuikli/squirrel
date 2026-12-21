@@ -31,6 +31,30 @@ struct GeneralSettingsView: View {
           Text(NSLocalizedString("Horizontal", comment: "Settings")).tag("horizontal")
           Text(NSLocalizedString("Vertical", comment: "Settings")).tag("vertical")
         }
+        Stepper(value: $model.labelFontPoint, in: 8...32) {
+          Text(String(format: NSLocalizedString("Label font size: %d", comment: "Settings"), model.labelFontPoint))
+        }
+        Stepper(value: $model.commentFontPoint, in: 8...32) {
+          Text(String(format: NSLocalizedString("Comment font size: %d", comment: "Settings"), model.commentFontPoint))
+        }
+        Toggle(NSLocalizedString("Show paging arrows", comment: "Settings"), isOn: $model.showPaging)
+        Toggle(NSLocalizedString("Inline candidate (show first candidate in the text field)", comment: "Settings"),
+               isOn: $model.inlineCandidate)
+      }
+
+      Section(NSLocalizedString("English hints", comment: "Settings")) {
+        Toggle(NSLocalizedString("Suggest English words while typing", comment: "Settings"), isOn: $model.enHintEnabled)
+        Stepper(value: $model.enHintMinLength, in: 2...6) {
+          Text(String(format: NSLocalizedString("Start hinting after %d letters", comment: "Settings"), model.enHintMinLength))
+        }
+        .disabled(!model.enHintEnabled)
+        Stepper(value: $model.enHintMaxCandidates, in: 1...5) {
+          Text(String(format: NSLocalizedString("Show up to %d hints", comment: "Settings"), model.enHintMaxCandidates))
+        }
+        .disabled(!model.enHintEnabled)
+        Text(NSLocalizedString("2-letter abbreviations such as PR or UI are only left alone when the threshold is 3 or more.", comment: "Settings"))
+          .font(.footnote)
+          .foregroundColor(.secondary)
       }
 
       Section(NSLocalizedString("Input schema (洋蔥注音)", comment: "Settings")) {

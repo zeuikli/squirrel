@@ -22,6 +22,14 @@ final class SquirrelSettingsModel: ObservableObject {
   @Published var inlinePreedit: Bool = true
   @Published var showNotifications: String = "appropriate" // never | appropriate | always
   @Published var showStatusIcon: Bool = true
+  @Published var commentFontPoint: Int = 13
+  @Published var labelFontPoint: Int = 13
+  @Published var showPaging: Bool = true
+  @Published var inlineCandidate: Bool = false
+  // English prefix hints (en_prefix_hint.lua reads en_hint/* from the schema patch)
+  @Published var enHintEnabled: Bool = true
+  @Published var enHintMinLength: Int = 3
+  @Published var enHintMaxCandidates: Int = 3
   // Onion schema patch keys (bopomo_onionplus + _space, SPEC §15.7)
   @Published var defaultAsciiMode: Bool = false      // switches/@0/reset: false=中文 true=英文
   @Published var defaultFullShape: Bool = false      // switches/@1/reset: false=半形 true=全形
@@ -93,6 +101,10 @@ final class SquirrelSettingsModel: ObservableObject {
     if let v = config?.getBool("style/inline_preedit") { inlinePreedit = v }
     if let v = config?.getString("show_notifications_when") { showNotifications = v }
     if let v = config?.getBool("status_icon/show") { showStatusIcon = v }
+    if let v = config?.getDouble("style/comment_font_point") { commentFontPoint = Int(v) }
+    if let v = config?.getDouble("style/label_font_point") { labelFontPoint = Int(v) }
+    if let v = config?.getBool("style/show_paging") { showPaging = v }
+    if let v = config?.getBool("style/inline_candidate") { inlineCandidate = v }
     // Schema-level values live in the compiled schema config, which isn't
     // reachable through the base config — read the managed block instead.
     if let content = try? String(contentsOf: schemaCustomURL(onionSchemas[0]), encoding: .utf8) {
@@ -101,6 +113,9 @@ final class SquirrelSettingsModel: ObservableObject {
       if let v = managed["switches/@1/reset"] { defaultFullShape = v == "1" }
       if let v = managed["menu/page_size"], let n = Int(v) { onionPageSize = n }
       if managed["menu/alternative_select_labels"] != nil { onionSelectLabels = false }
+      if let v = managed["en_hint/enabled"] { enHintEnabled = v == "true" }
+      if let v = managed["en_hint/min_length"], let n = Int(v) { enHintMinLength = n }
+      if let v = managed["en_hint/max_candidates"], let n = Int(v) { enHintMaxCandidates = n }
     }
     // 地球拼音的 page_size 存在自己的 custom.yaml，獨立於洋蔥系列。
     if let content = try? String(contentsOf: schemaCustomURL("terra_pinyin"), encoding: .utf8) {
@@ -138,7 +153,11 @@ final class SquirrelSettingsModel: ObservableObject {
       "style/text_orientation": textOrientation,
       "style/inline_preedit": inlinePreedit,
       "show_notifications_when": showNotifications,
-      "status_icon/show": showStatusIcon
+      "status_icon/show": showStatusIcon,
+      "style/comment_font_point": commentFontPoint,
+      "style/label_font_point": labelFontPoint,
+      "style/show_paging": showPaging,
+      "style/inline_candidate": inlineCandidate
     ]
     // Schema-level patch: switch defaults + candidate menu (SPEC §15.7).
     // page_size goes here (not default.custom.yaml) — the schema's own menu
@@ -146,7 +165,10 @@ final class SquirrelSettingsModel: ObservableObject {
     var schemaSettings: [String: Any] = [
       "switches/@0/reset": defaultAsciiMode ? 1 : 0,
       "switches/@1/reset": defaultFullShape ? 1 : 0,
-      "menu/page_size": onionPageSize
+      "menu/page_size": onionPageSize,
+      "en_hint/enabled": enHintEnabled,
+      "en_hint/min_length": enHintMinLength,
+      "en_hint/max_candidates": enHintMaxCandidates
     ]
     if !onionSelectLabels {
       // YAML null deletes the node → falls back to plain numeric labels.

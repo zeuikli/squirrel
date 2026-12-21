@@ -54,15 +54,26 @@ end
 
 function M.init(env)
   env.buckets = load_hot()
+  -- User-tunable via Squirrel Preferences (en_hint/* in the schema custom patch).
+  local cfg = env.engine and env.engine.schema and env.engine.schema.config
+  local function opt(getter, key, default)
+    if not cfg then return default end
+    local v = cfg[getter](cfg, key)
+    if v == nil then return default end
+    return v
+  end
+  env.enabled = opt("get_bool", "en_hint/enabled", true)
+  env.min_len = math.max(2, opt("get_int", "en_hint/min_length", 3))
+  env.max_hints = math.max(1, opt("get_int", "en_hint/max_candidates", 3))
   -- Immediately reclaim temporary init tables (seen / sorting scratch)
   collectgarbage("collect")
 end
 
 function M.func(input, seg, env)
-  -- Require len >= 3: 2-letter inputs are almost always abbreviations the user means
+  -- Default min length 3 (en_hint/min_length): 2-letter inputs are almost always abbreviations the user means
   -- literally (PR, UI, OS, ID, ...); hinting a 5-letter word there (pr -> press) gets
   -- committed by accident. Longer prefixes still hint / auto-correct / complete.
-  if not env.buckets or #input < 3 or not input:match("^[A-Za-z]+$") then
+  if not env.enabled or not env.buckets or #input < env.min_len or not input:match("^[A-Za-z]+$") then
     return
   end
   local low = input:lower()
@@ -75,7 +86,7 @@ function M.func(input, seg, env)
     if item.code:sub(1, #low) == low and item.code ~= low and not shown[item.text] then
       shown[item.text] = true
       matches[#matches + 1] = item
-      if #matches >= 3 then
+      if #matches >= env.max_hints then
         break
       end
     end
