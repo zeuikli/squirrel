@@ -1,0 +1,161 @@
+-- Bidirectional seamless mid-sentence zh <-> EN splitter + case-insensitive auto-correction:
+--   1. zh -> EN (Shift+letter): commits Chinese immediately, starts uppercase English cleanly.
+--   2. zh -> EN (lowercase): when trailing letters after last tone key match an exact cleaned
+--      inline_en word (e.g. github, build, onion, push), commits Chinese & leaves English in buffer.
+--   3. EN -> zh (ALL 5 tones + ALL Zhuyin keys, zero Space/Enter/Shift!):
+--      - Auto-commits the English word (with case-insensitive typo auto-correction!) and
+--        continues composing Chinese immediately.
+--   4. Uppercase / mixed-case auto-correction (e.g. Gihub -> GitHub, Buikd -> build, GitHUb -> GitHub)
+--      on Space / Enter / EN -> zh split!
+
+local M = {}
+
+local TONES = { ["3"] = true, ["4"] = true, ["6"] = true, ["7"] = true }
+local ZHUYIN_NON_ALPHA = {
+  ["1"] = true, ["2"] = true, ["5"] = true, ["8"] = true, ["9"] = true,
+  ["0"] = true, [";"] = true, ["-"] = true, [","] = true, ["."] = true, ["/"] = true,
+}
+
+local function load_en_words()
+  local words = {}
+  local candidates = {}
+  if rime_api and rime_api.get_user_data_dir then
+    candidates[#candidates + 1] = rime_api.get_user_data_dir() .. "/inline_en.dict.yaml"
+  end
+  local home = os.getenv("HOME")
+  if home and home ~= "" then
+    candidates[#candidates + 1] = home .. "/Library/Rime/inline_en.dict.yaml"
+  end
+  candidates[#candidates + 1] = "/Users/zeuik/Library/Rime/inline_en.dict.yaml"
+
+  local f = nil
+  for _, path in ipairs(candidates) do
+    f = io.open(path, "r")
+    if f then
+      break
+    end
+  end
+  if not f then
+    return words
+  end
+  local in_body = false
+  for line in f:lines() do
+    line = line:gsub("\r$", "")
+    if not in_body then
+      if line == "..." then
+        in_body = true
+      end
+    elseif line ~= "" and line:sub(1, 1) ~= "#" then
+      local text, code = line:match("^([^\t]+)\t([^\t]+)")
+      if text and code then
+        code = code:lower()
+        if code:match("^[a-z]+$") and not words[code] then
+          -- First entry wins (canonical tech casing & typo fixes appear first in inline_en.dict.yaml)
+          words[code] = text
+        end
+      end
+    end
+  end
+  f:close()
+  return words
+end
+
+function M.init(env)
+  env.en_words = load_en_words()
+end
+
+function M.func(key, env)
+  if key:release() or key:ctrl() or key:alt() or key:super() then
+    return 2 -- kNoop
+  end
+  local ctx = env.engine.context
+  if ctx:get_option("ascii_mode") then
+    return 2
+  end
+  local inp = ctx.input
+  if not inp or #inp == 0 or ctx.caret_pos ~= #inp then
+    return 2
+  end
+
+  local kc = key.keycode
+
+  -- Case 4: Commit corrected English (any casing!) on Space or Return
+  -- e.g. "Gihub" / "GIHUB" -> "GitHub", "Buikd" -> "build"
+  if env.en_words and (kc == 0x20 or kc == 0xff0d) and inp:match("^[A-Za-z]+$") then
+    local fix = env.en_words[inp:lower()]
+    if fix and fix ~= inp then
+      ctx:clear()
+      env.engine:commit_text(fix)
+      return 1 -- kAccepted
+    end
+  end
+
+  local ch = (kc >= 0x20 and kc <= 0x7e) and string.char(kc) or nil
+  if not ch then
+    return 2
+  end
+
+  -- Case 3: EN -> zh auto-split on tone key (3/4/6/7 or space with trailing syllable)
+  -- or non-alpha Zhuyin key (1,2,5,8,9,0,;,-,.,/,), applying case-insensitive auto-correction!
+  if env.en_words and (TONES[ch] or ch == " " or ZHUYIN_NON_ALPHA[ch]) then
+    if inp:match("^[A-Za-z0-9;,./%-]+$") then
+      local min_zh = (ch == " ") and 1 or 0
+      local max_zh = math.min(3, #inp - 2)
+      for zh_len = min_zh, max_zh do
+        local en_prefix = inp:sub(1, #inp - zh_len)
+        local zh_tail = inp:sub(#inp - zh_len + 1)
+        local fix = en_prefix:match("^[A-Za-z]+$") and env.en_words[en_prefix:lower()] or nil
+        if fix and (zh_len > 0 or ZHUYIN_NON_ALPHA[ch]) then
+          ctx:clear()
+          env.engine:commit_text(fix)
+          ctx.input = zh_tail .. ch
+          return 1 -- kAccepted
+        end
+      end
+    end
+    if TONES[ch] or ch == " " or ZHUYIN_NON_ALPHA[ch] then
+      return 2
+    end
+  end
+
+  local is_upper = (kc >= 0x41 and kc <= 0x5a)
+  local is_letter = (kc >= 0x61 and kc <= 0x7a) or is_upper
+  if not is_letter then
+    return 2
+  end
+
+  -- Case 1: Shift+letter (uppercase) mid-sentence: commit current Chinese FIRST so it is NEVER wiped!
+  if is_upper and not inp:match("^[A-Za-z]+$") then
+    ctx:commit()
+    ctx:push_input(ch)
+    return 1 -- kAccepted
+  end
+
+  -- Case 2: zh -> EN (lowercase) when trailing letters after last tone match an exact inline_en word
+  local full = inp .. ch
+  local last_tone = nil
+  for i = #full, 1, -1 do
+    local c = full:sub(i, i)
+    if TONES[c] or c == " " then
+      last_tone = i
+      break
+    end
+  end
+  if not last_tone or last_tone >= #full then
+    return 2
+  end
+  local zh_part = full:sub(1, last_tone)
+  local en_tail = full:sub(last_tone + 1)
+  if not en_tail:match("^[A-Za-z]+$") then
+    return 2
+  end
+  if env.en_words and env.en_words[en_tail:lower()] then
+    ctx.input = zh_part
+    ctx:commit()
+    ctx.input = en_tail
+    return 1 -- kAccepted
+  end
+  return 2
+end
+
+return M

@@ -1,0 +1,11 @@
+schema:
+  schema_id: inline_en
+  name: Inline English
+speller:
+  alphabet: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'-_"
+translator:
+  dictionary: inline_en
+  prism: inline_en
+  enable_completion: false
+  enable_sentence: false
+  enable_user_dict: false
