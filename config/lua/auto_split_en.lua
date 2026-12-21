@@ -98,6 +98,11 @@ function M.func(key, env)
   -- Case 3: EN -> zh auto-split on tone key (3/4/6/7 or space with trailing syllable)
   -- or non-alpha Zhuyin key (1,2,5,8,9,0,;,-,.,/,), applying case-insensitive auto-correction!
   if env.en_words and (TONES[ch] or ch == " " or ZHUYIN_NON_ALPHA[ch]) then
+    -- CRITICAL: if the ENTIRE buffer is already a complete English word (e.g. "build"),
+    -- NEVER chop off its last letter (e.g. "buil" + "d ") on Space!
+    if ch == " " and inp:match("^[A-Za-z]+$") and env.en_words[inp:lower()] then
+      return 2
+    end
     if inp:match("^[A-Za-z0-9;,./%-]+$") then
       local min_zh = (ch == " ") and 1 or 0
       local max_zh = math.min(3, #inp - 2)
