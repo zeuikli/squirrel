@@ -101,6 +101,7 @@ function M.init(env)
   end
   env.en_buckets = buckets
   env.last_shift_ts = 0
+  env.last_shift_inp = ""
   env.sel_len = 0
   -- Immediately reclaim temporary init tables (seen / sorting scratch)
   collectgarbage("collect")
@@ -211,19 +212,23 @@ function M.func(key, env)
   end
 
   -- Feature A (Zhiyin-style double-Shift rescue):
-  -- Double-tapping Shift while composing immediately commits the raw ASCII buffer
-  -- (saves you when an English word was accidentally parsed as Zhuyin).
+  -- ONLY fires on two CONSECUTIVE Shift taps (no keys typed in between, same buffer, <= 1s).
   if kc == 0xffe1 or kc == 0xffe2 then
     local now = os.time()
-    if env.last_shift_ts > 0 and (now - env.last_shift_ts) <= 1 then
+    if env.last_shift_ts > 0 and env.last_shift_inp == inp and (now - env.last_shift_ts) <= 1 then
       env.last_shift_ts = 0
+      env.last_shift_inp = ""
       ctx:clear()
       env.engine:commit_text(inp)
       return 1 -- kAccepted
     end
     env.last_shift_ts = now
+    env.last_shift_inp = inp
     return 2
   end
+  -- Reset double-Shift state on ANY non-Shift key so normal typing never triggers rescue!
+  env.last_shift_ts = 0
+  env.last_shift_inp = ""
 
   -- Feature B (Zhiyin/TronIn-style URL / email / identifier / time passthrough):
   -- Keep typing google.com, foo_bar, user@gmail.com, 12:30, v1.2.3 without Zhuyin splitting!
