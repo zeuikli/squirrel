@@ -20,25 +20,31 @@ local function load_en_words()
   local words = {}
   local candidates = {}
   if rime_api and rime_api.get_user_data_dir then
-    candidates[#candidates + 1] = rime_api.get_user_data_dir() .. "/inline_en.dict.yaml"
+    local ud = rime_api.get_user_data_dir()
+    candidates[#candidates + 1] = ud .. "/inline_en_hot.txt"
+    candidates[#candidates + 1] = ud .. "/inline_en.dict.yaml"
   end
   local home = os.getenv("HOME")
   if home and home ~= "" then
+    candidates[#candidates + 1] = home .. "/Library/Rime/inline_en_hot.txt"
     candidates[#candidates + 1] = home .. "/Library/Rime/inline_en.dict.yaml"
   end
+  candidates[#candidates + 1] = "/Users/zeuik/Library/Rime/inline_en_hot.txt"
   candidates[#candidates + 1] = "/Users/zeuik/Library/Rime/inline_en.dict.yaml"
 
   local f = nil
+  local is_hot = false
   for _, path in ipairs(candidates) do
     f = io.open(path, "r")
     if f then
+      is_hot = path:sub(-8) == "_hot.txt"
       break
     end
   end
   if not f then
     return words
   end
-  local in_body = false
+  local in_body = is_hot
   for line in f:lines() do
     line = line:gsub("\r$", "")
     if not in_body then
@@ -50,7 +56,7 @@ local function load_en_words()
       if text and code then
         code = code:lower()
         if code:match("^[a-z]+$") and not words[code] then
-          -- First entry wins (canonical tech casing & typo fixes appear first in inline_en.dict.yaml)
+          -- First entry wins (canonical tech casing & typo fixes appear first)
           words[code] = text
         end
       end
