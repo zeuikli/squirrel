@@ -16,10 +16,11 @@ local ZHUYIN_NON_ALPHA = {
   ["0"] = true, [";"] = true, ["-"] = true, [","] = true, ["."] = true, ["/"] = true,
 }
 -- High-frequency toneless particle Zhuyin tails commonly typed WITHOUT pressing 7/Space:
--- 了(xk), 嗎(a8), 吧(18), 呢(nk), 的(2k), 個(ek), 著(5k), 啊(8), 呀(u8), 喔(i)
+-- 了(xk), 嗎/嘛(a8), 吧(18), 呢(nk), 的(2k), 個(ek), 著(5k), 啦(x8), 呀(u8), 他/她(w8), 啊(e8), 在(29)
 local PARTICLE_TAILS = {
   ["xk"] = true, ["a8"] = true, ["18"] = true, ["nk"] = true,
   ["2k"] = true, ["ek"] = true, ["5k"] = true,
+  ["x8"] = true, ["u8"] = true, ["w8"] = true, ["e8"] = true, ["29"] = true,
 }
 
 local function load_en_words()

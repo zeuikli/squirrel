@@ -19,11 +19,19 @@ local function filter(input, env)
     cands[#cands + 1] = cand
   end
   if has_en then
+    -- Yield exact English match(es) first, followed by prefix hints (EN?),
+    -- hiding garbage Chinese candidates (塞喔塞 / 是喔儲存有人).
+    local hints = {}
     for _, cand in ipairs(cands) do
       if cand.type == "inline_en" or cand.comment == "EN" then
         cand.comment = ""
         yield(cand)
+      elseif cand.type == "en_hint" or cand.comment == "EN?" then
+        hints[#hints + 1] = cand
       end
+    end
+    for _, cand in ipairs(hints) do
+      yield(cand)
     end
   else
     for _, cand in ipairs(cands) do

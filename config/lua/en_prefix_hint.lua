@@ -39,6 +39,16 @@ local function load_hot()
     end
   end
   f:close()
+  -- Sort each bucket shortest-first once at init (zero runtime cost)
+  -- so typing "git"/"gith" offers "GitHub" ahead of longer compound words.
+  for _, arr in pairs(buckets) do
+    table.sort(arr, function(a, b)
+      if #a.code ~= #b.code then
+        return #a.code < #b.code
+      end
+      return a.code < b.code
+    end)
+  end
   return buckets
 end
 
@@ -61,7 +71,7 @@ function M.func(input, seg, env)
       cand.quality = 0.2
       yield(cand)
       count = count + 1
-      if count >= 2 then
+      if count >= 3 then
         break
       end
     end
