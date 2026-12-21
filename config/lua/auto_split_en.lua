@@ -75,6 +75,31 @@ end
 
 function M.init(env)
   env.en_words = load_en_words()
+  -- Build shortest-first first-letter buckets from the same table (zero extra I/O)
+  -- so Tab can instantly complete the top EN? prefix hint (like 0c).
+  local buckets = {}
+  local seen = {}
+  for code, text in pairs(env.en_words) do
+    if #code >= 3 and not seen[text] then
+      seen[text] = true
+      local b = code:sub(1, 1)
+      local arr = buckets[b]
+      if not arr then
+        arr = {}
+        buckets[b] = arr
+      end
+      arr[#arr + 1] = { code = code, text = text }
+    end
+  end
+  for _, arr in pairs(buckets) do
+    table.sort(arr, function(a, b)
+      if #a.code ~= #b.code then
+        return #a.code < #b.code
+      end
+      return a.code < b.code
+    end)
+  end
+  env.en_buckets = buckets
 end
 
 function M.func(key, env)
@@ -91,6 +116,43 @@ function M.func(key, env)
   end
 
   local kc = key.keycode
+
+  -- Case 0 (0c-style Tab completion): on pure ASCII input, pressing Tab completes:
+  --   1. The top typo / canonical-casing fix if inp is an exact typo (e.g. "gihub" -> "GitHub")
+  --   2. Otherwise the shortest EN? prefix hint from en_buckets (e.g. "gith" -> "GitHub", "git" -> "GitHub")
+  if kc == 0xff09 and env.en_words and inp:match("^[A-Za-z]+$") then
+    local low = inp:lower()
+    local exact = env.en_words[low]
+    if exact and exact ~= inp and exact:lower() ~= low then
+      -- Typo auto-correction takes priority on Tab (e.g. gihub -> GitHub, buikd -> build)
+      ctx:clear()
+      env.engine:commit_text(exact)
+      return 1 -- kAccepted
+    end
+    local best = nil
+    if #low >= 2 and env.en_buckets then
+      local arr = env.en_buckets[low:sub(1, 1)]
+      if arr then
+        for i = 1, #arr do
+          local item = arr[i]
+          if item.code:sub(1, #low) == low and item.code ~= low then
+            best = item.text
+            break
+          end
+        end
+      end
+    end
+    if best then
+      ctx:clear()
+      env.engine:commit_text(best)
+      return 1 -- kAccepted
+    elseif exact and exact ~= inp then
+      -- Canonical casing fix (e.g. github -> GitHub)
+      ctx:clear()
+      env.engine:commit_text(exact)
+      return 1 -- kAccepted
+    end
+  end
 
   -- Case 4: Commit corrected English (any casing!) on Space or Return
   -- e.g. "Gihub" / "GIHUB" -> "GitHub", "Buikd" -> "build"
