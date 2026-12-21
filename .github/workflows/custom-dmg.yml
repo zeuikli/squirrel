@@ -55,7 +55,22 @@ on:
         default: true
 
 jobs:
+  # Fast quality gate: runs on every push / PR and finishes WITHOUT building or packaging anything.
+  lint:
+    runs-on: macos-26
+    steps:
+      - name: Checkout Squirrel
+        uses: actions/checkout@v6
+
+      - name: Install SwiftLint
+        run: brew install swiftlint
+
+      - name: Lint
+        run: swiftlint
+
+  # Heavy build + DMG: only for release tags or a manual run (workflow_dispatch). Never on plain push / PR.
   build:
+    if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     permissions:
       contents: write   # required for the release-attach step to create/update a release
@@ -75,14 +90,6 @@ jobs:
         with:
           fetch-depth: 0
           submodules: true
-
-      # Quality gates folded in from the retired commit-ci/release-ci workflows.
-      # SwiftLint runs first so style failures stop before the heavy clone/build.
-      - name: Install SwiftLint
-        run: brew install swiftlint
-
-      - name: Lint
-        run: swiftlint
 
       # data/onion is committed (a tested Onion lexicon snapshot) for
       # reproducible builds — no longer regenerated from Onion_Rime_Files HEAD,
@@ -124,7 +131,8 @@ jobs:
       # Dead-code check (from the retired workflows). Advisory: reported in the
       # log but does not block packaging — flip continue-on-error to false to gate.
       - name: Install periphery
-        run: brew install peripheryapp/periphery/periphery
+        continue-on-error: true
+        run: brew install periphery
 
       - name: Check Unused Code
         continue-on-error: true
