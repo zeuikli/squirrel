@@ -219,6 +219,14 @@ function M.func(key, env)
     return 1 -- kAccepted
   end
 
+  -- Track recent English input state so backspacing "pro" -> "p" and re-typing
+  -- stays smoothly connected to prefix hints, Tab completion, and auto-correction.
+  if kc == 0xff08 then -- BackSpace
+    env.last_shift_ts = 0
+    env.sel_len = 0
+    return 2 -- let Rime delete one char and immediately re-run en_prefix_hint on the shorter prefix!
+  end
+
   -- Case 0 (0c-style Tab completion): on pure ASCII input, pressing Tab completes:
   --   1. The top typo / canonical-casing fix if inp is an exact typo (e.g. "gihub" -> "GitHub")
   --   2. Otherwise the shortest EN? prefix hint from en_buckets (e.g. "gith" -> "GitHub", "git" -> "GitHub")

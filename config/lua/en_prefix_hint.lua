@@ -26,7 +26,7 @@ local function load_hot()
     local text, code = line:match("^([^\t]+)\t([^\t]+)")
     if text and code then
       local cl = code:lower()
-      if #cl >= 3 and cl:match("^[a-z]+$") and not seen[text] then
+      if #cl >= 2 and cl:match("^[a-z]+$") and not seen[text] then
         seen[text] = true
         local b = cl:sub(1, 1)
         local arr = buckets[b]
@@ -57,7 +57,9 @@ function M.init(env)
 end
 
 function M.func(input, seg, env)
-  if not env.buckets or #input < 3 or not input:match("^[A-Za-z]+$") then
+  -- Support len >= 2 so backspacing from e.g. "pro" -> "pr" -> "p" + re-typing
+  -- immediately resumes EN? hints, auto-correction, and EN✦ completion!
+  if not env.buckets or #input < 2 or not input:match("^[A-Za-z]+$") then
     return
   end
   local low = input:lower()
