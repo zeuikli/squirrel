@@ -8,7 +8,7 @@
 #   1. unregisters every Squirrel.app except the installed one,
 #   2. disables + re-enables the single Traditional input mode and selects it,
 #   3. makes sure the persisted AppleEnabledInputSources list really contains it,
-#   4. restarts the preference/menu daemons so the menu re-reads it.
+#   4. restarts the menu/input-source daemons last, which also collapses duplicate rows.
 # Usage: scripts/fix-input-source.sh
 set -uo pipefail
 
@@ -52,9 +52,14 @@ if ! persisted; then
   sleep 1
 fi
 
-killall TextInputMenuAgent 2>/dev/null || true
-killall -u "$(id -un)" imklaunchagent 2>/dev/null || true
-sleep 2
+# TextInputMenuAgent keeps its own input-source registry for the whole login session;
+# every --register/--enable call made while it runs adds another "鼠鬚管" row (the
+# dozens of duplicates in 系統設定 → 鍵盤 → 輸入方式). Restarting it AFTER all the
+# register/enable calls collapses them back to one (launchd respawns them at once).
+for agent in TextInputMenuAgent imklaunchagent TextInputSwitcher; do
+  killall "$agent" 2>/dev/null || true
+done
+sleep 3
 
 selected() {
   defaults read com.apple.HIToolbox AppleSelectedInputSources 2>/dev/null | grep -q "$MODE"

@@ -104,7 +104,7 @@ open ~/Library/Input\ Methods/Squirrel.app
 |------|------|
 | 選單列沒有鼠鬚管／沒切過去 | 執行 DMG 內 `fix-input-source.sh`（清殘留註冊 → 啟用 → 切換 → 驗證）；仍沒有就**登出再登入**一次 |
 | 完全打不出字 | 看 `~/Library/Rime/default.custom.yaml` 的 `schema_list` 是否列了本版沒有的方案（只應有 `bopomo_onion` 等）；刪掉該檔（或還原）後右鍵輸入法 → 重新部署 |
-| 輸入法選單出現多個重複「鼠鬚管」 | 反覆安裝的殘留：執行 `fix-input-source.sh` → **登出再登入** |
+| 輸入法選單／鍵盤設定出現多個重複「鼠鬚管」 | 執行 `fix-input-source.sh`（最後會重啟 TextInputMenuAgent，重複列會合併成一個；系統設定的「鍵盤」頁要關掉重開）；仍有再登出登入 |
 | 按右 ⌥ 完全沒反應 | Preferences → Voice 看權限是否全綠；輔助使用未授權則開啟 |
 | 權限開了又自動關閉 | 見上方「隱私權授權」：Reset & re-grant permissions |
 | VSCode/Electron app 沒上字 | 需「輔助使用」權限才能自動貼上；於 Preferences → Voice 確認該權限為 ✓ |
