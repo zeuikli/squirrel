@@ -37,11 +37,23 @@ cp -R "$APP_SRC" "$STAGING/Squirrel.app"
 echo "[2/5] ensuring no prebuild artifacts in the bundle (SPEC §17.3)…"
 rm -rf "$STAGING/Squirrel.app/Contents/SharedSupport/build"
 
-echo "[3/5] verifying signature seal…"
-codesign --verify --deep "$STAGING/Squirrel.app" 2>/dev/null || {
-  echo "  seal invalid (stale build?) — re-signing…"
-  codesign --force --deep -s "$IDENTITY" "$STAGING/Squirrel.app"
-  codesign --verify --deep "$STAGING/Squirrel.app" || { echo "error: seal verification failed" >&2; exit 1; }
+echo "[3/5] applying stable code signature…"
+# An ad-hoc signature can pass `codesign --verify` while still changing its
+# CDHash on every rebuild. macOS ties TCC and Input Method state to that
+# identity, so merely verifying an ad-hoc app is not sufficient. When a real
+# identity is requested, always re-sign the staged bundle; use SIGN_IDENTITY=-
+# explicitly only for an intentionally ad-hoc development artifact.
+if [[ "$IDENTITY" != "-" ]]; then
+  codesign --force --deep --sign "$IDENTITY" "$STAGING/Squirrel.app" || {
+    echo "error: unable to sign with identity '$IDENTITY'" >&2
+    exit 1
+  }
+else
+  echo "  SIGN_IDENTITY=- — preserving ad-hoc signature"
+fi
+codesign --verify --deep --strict "$STAGING/Squirrel.app" || {
+  echo "error: seal verification failed" >&2
+  exit 1
 }
 
 echo "[4/5] staging docs + installer…"
@@ -61,15 +73,32 @@ sleep 1
 if [ -d "$DST" ]; then
   if mv "$DST" "$HOME/.Trash/Squirrel.app.$(date +%H%M%S)" 2>/dev/null; then
     echo "→ 已備份既有版本到垃圾桶"
+  elif rm -rf "$DST" 2>/dev/null; then
+    echo "→ 已移除既有版本"
   else
-    echo "→ 無法移到垃圾桶（權限受限），直接移除既有版本"
-    rm -rf "$DST"
+    echo "→ 既有版本權限受限（可能為 root 擁有），將使用 sudo 備份並移除…"
+    sudo cp -R "$DST" "$DST.bak-$(date +%Y%m%d%H%M%S)" 2>/dev/null || true
+    sudo rm -rf "$DST"
   fi
 fi
 
 echo "→ 安裝到 ~/Library/Input Methods …"
 mkdir -p "$HOME/Library/Input Methods"
-cp -R "$SRC" "$DST"
+if ! cp -R "$SRC" "$DST" 2>/dev/null; then
+  sudo cp -R "$SRC" "$DST"
+  sudo chown -R "$(id -un):staff" "$DST"
+fi
+
+echo "→ 檢查舊版 Rime 編譯快取（Prism 版本升級防護）…"
+if [ -d "$HOME/Library/Rime/build" ]; then
+  if grep -qE '^rime_version:[[:space:]]*1\.(1[0-7]|[0-9])\.' "$HOME/Library/Rime/installation.yaml" 2>/dev/null \
+     || head -c 32 "$HOME/Library/Rime/build/bopomo_onion.prism.bin" 2>/dev/null | grep -q "Rime::Prism/4.0"; then
+    BAK="$HOME/Library/Rime/build.bak-$(date +%Y%m%d%H%M%S)"
+    cp -R "$HOME/Library/Rime/build" "$BAK" 2>/dev/null || true
+    rm -rf "$HOME/Library/Rime/build"
+    echo "→ 已備份並清除舊版 Prism/4.0 快取（$BAK），重啟後將自動重建 Prism/5.0"
+  fi
+fi
 
 echo "→ 清除下載隔離屬性（quarantine）…"
 xattr -dr com.apple.quarantine "$DST" 2>/dev/null || true
@@ -114,9 +143,17 @@ echo "→ 切回鼠鬚管並重整輸入來源快取…"
 killall cfprefsd 2>/dev/null || true
 killall TextInputMenuAgent 2>/dev/null || true
 
-echo "→ 啟動鼠鬚管（顯示選單列圖示、就緒語音）…"
-open "$DST" || true
+echo "→ 啟動鼠鬚管並觸發重新部署…"
+open -a "$DST" || true
+sleep 2
+"$DST/Contents/MacOS/Squirrel" --reload
 sleep 1
+if pgrep -f "$DST/Contents/MacOS/Squirrel" >/dev/null 2>&1; then
+  echo "→ 鼠鬚管已成功啟動運行。"
+else
+  echo "❌ 警告：鼠鬚管未能啟動，請檢查上方錯誤訊息。"
+  exit 1
+fi
 
 echo ""
 echo "✅ 安裝完成。"

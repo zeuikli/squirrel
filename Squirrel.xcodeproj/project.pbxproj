@@ -81,9 +81,6 @@
 		447765CA25C30E97002415AF /* Sparkle.framework in Copy 3rd-party Frameworks */ = {isa = PBXBuildFile; fileRef = 447765C725C30E6B002415AF /* Sparkle.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		448363DD25BDBBED0022C7BA /* pinyin.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 448363D925BDBBBF0022C7BA /* pinyin.yaml */; };
 		448363DE25BDBBED0022C7BA /* zhuyin.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 448363DA25BDBBBF0022C7BA /* zhuyin.yaml */; };
-		207BACE41D4D6308E1699BB5 /* zh-hant-t-essay-bgw.gram in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = B93B1B771BA746E5EF3B229F /* zh-hant-t-essay-bgw.gram */; };
-		DF31C997BE556AC470BE6DFC /* zh-hant-t-essay-bgc.gram in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 7DE20C60B65C3F0D24E29547 /* zh-hant-t-essay-bgc.gram */; };
-		91C92106F786AEFE06164570 /* grammar.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 4639481E7541071A4259FDE6 /* grammar.yaml */; };
 		44986A95184B421700B3278D /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 44986A93184B421700B3278D /* LICENSE.txt */; };
 		44986A96184B421700B3278D /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 44986A94184B421700B3278D /* README.md */; };
 		44AEBC7521F569FD00344375 /* key_bindings.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 44AEBC7221F569CF00344375 /* key_bindings.yaml */; };
@@ -100,6 +97,7 @@
 		56C44AA98619544B89E34CDE /* lua in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = FD6E4F5D90C9E2198D00BD9E /* lua */; };
 		593A46A2815E9AF41D073583 /* bopomo_onionplus.extended.dict.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 07494616A4516185FFDC6A20 /* bopomo_onionplus.extended.dict.yaml */; };
 		598B438DB0205705573C55CB /* fullshape.dict.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 7F294E53959DB14EF9F06A4B /* fullshape.dict.yaml */; };
+		A1E9B6850C7F4A22A7B16D03 /* chiakey.dict.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = B2F0C7961D8A5B33B8C27E14 /* chiakey.dict.yaml */; };
 		59C143D38E66EFA8EFDFFD3B /* latinin1.schema.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 87144737B2E7B777734BDE29 /* latinin1.schema.yaml */; };
 		5AA44A2EAA736E7DDE2308EB /* terra_pinyin_onion_add.dict.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 7503402BA5A71B14D31CF8F5 /* terra_pinyin_onion_add.dict.yaml */; };
 		5AFE4BDD96A3F29F3452FA9F /* bopomo_onionplus_space.schema.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 7B104C169CFC64DB8F193FEF /* bopomo_onionplus_space.schema.yaml */; };
@@ -294,9 +292,6 @@
 			files = (
 				448363DD25BDBBED0022C7BA /* pinyin.yaml in Copy Shared Support Files */,
 				448363DE25BDBBED0022C7BA /* zhuyin.yaml in Copy Shared Support Files */,
-				207BACE41D4D6308E1699BB5 /* zh-hant-t-essay-bgw.gram in Copy Shared Support Files */,
-				DF31C997BE556AC470BE6DFC /* zh-hant-t-essay-bgc.gram in Copy Shared Support Files */,
-				91C92106F786AEFE06164570 /* grammar.yaml in Copy Shared Support Files */,
 				441E637722B7E96F006DCCDD /* bopomofo_express.schema.yaml in Copy Shared Support Files */,
 				441E637822B7E96F006DCCDD /* bopomofo_tw.schema.yaml in Copy Shared Support Files */,
 				441E637922B7E96F006DCCDD /* bopomofo.schema.yaml in Copy Shared Support Files */,
@@ -331,6 +326,7 @@
 				73EB45C982818B011CB1D531 /* allbpm.dict.yaml in Copy Shared Support Files */,
 				86F64347AEFAC7DADCEE20F3 /* allbpm.schema.yaml in Copy Shared Support Files */,
 				593A46A2815E9AF41D073583 /* bopomo_onionplus.extended.dict.yaml in Copy Shared Support Files */,
+				A1E9B6850C7F4A22A7B16D03 /* chiakey.dict.yaml in Copy Shared Support Files */,
 				EA50498D84D029322A385C1B /* bopomo_onionplus.schema.yaml in Copy Shared Support Files */,
 				F1F84AECBDF03C01799E5387 /* bopomo_onionplus_phrase.txt in Copy Shared Support Files */,
 				B946450E88EE2F7316135A2F /* cyrillic.dict.yaml in Copy Shared Support Files */,
@@ -441,6 +437,7 @@
 		04CC45999EE228E7D01D3CED /* CookieLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CookieLoader.swift; path = sources/Voice/CookieLoader.swift; sourceTree = SOURCE_ROOT; };
 		060E4B0B949D1B9117A5A1D6 /* punct_mark_plus.json */ = {isa = PBXFileReference; name = punct_mark_plus.json; path = data/onion/opencc/punct_mark_plus.json; sourceTree = SOURCE_ROOT; };
 		07494616A4516185FFDC6A20 /* bopomo_onionplus.extended.dict.yaml */ = {isa = PBXFileReference; name = bopomo_onionplus.extended.dict.yaml; path = data/onion/bopomo_onionplus.extended.dict.yaml; sourceTree = SOURCE_ROOT; };
+		B2F0C7961D8A5B33B8C27E14 /* chiakey.dict.yaml */ = {isa = PBXFileReference; name = chiakey.dict.yaml; path = data/chiakey/chiakey.dict.yaml; sourceTree = SOURCE_ROOT; };
 		07B34322B4432235C37AFD19 /* rime.lua */ = {isa = PBXFileReference; name = rime.lua; path = data/onion/rime.lua; sourceTree = SOURCE_ROOT; };
 		0A334EA39BDE90747673DFF9 /* essay-jp-onion.txt */ = {isa = PBXFileReference; name = "essay-jp-onion.txt"; path = "data/onion/essay-jp-onion.txt"; sourceTree = SOURCE_ROOT; };
 		0E46402496ED5BE83756BB68 /* bo_mixin_kr.dict.yaml */ = {isa = PBXFileReference; name = bo_mixin_kr.dict.yaml; path = data/onion/bo_mixin_kr.dict.yaml; sourceTree = SOURCE_ROOT; };
@@ -771,6 +768,7 @@
 				F30442019B33705CF5FF19C7 /* allbpm.dict.yaml */,
 				2464427A85E5847B4865D753 /* allbpm.schema.yaml */,
 				07494616A4516185FFDC6A20 /* bopomo_onionplus.extended.dict.yaml */,
+				B2F0C7961D8A5B33B8C27E14 /* chiakey.dict.yaml */,
 				4388456CAAB774A7F5D803F6 /* bopomo_onionplus.schema.yaml */,
 				E5BA4185887BE4837A80EFC4 /* bopomo_onionplus_phrase.txt */,
 				F0614F6FA3E39A629AB48B98 /* cyrillic.dict.yaml */,
@@ -937,9 +935,6 @@
 			children = (
 				448363D925BDBBBF0022C7BA /* pinyin.yaml */,
 				448363DA25BDBBBF0022C7BA /* zhuyin.yaml */,
-				B93B1B771BA746E5EF3B229F /* zh-hant-t-essay-bgw.gram */,
-				7DE20C60B65C3F0D24E29547 /* zh-hant-t-essay-bgc.gram */,
-				4639481E7541071A4259FDE6 /* grammar.yaml */,
 				441E636C22B7E90D006DCCDD /* bopomofo_express.schema.yaml */,
 				441E636722B7E90D006DCCDD /* bopomofo_tw.schema.yaml */,
 				441E636822B7E90D006DCCDD /* bopomofo.schema.yaml */,
@@ -1170,7 +1165,7 @@
 					"$(OTHER_CPLUSPLUSFLAGS_QUOTED_FOR_TARGET_1)",
 					"$(OTHER_CPLUSPLUSFLAGS_QUOTED_FOR_TARGET_2)",
 				);
-				OTHER_LDFLAGS = "-lrime.1 -lopencc -lmarisa";
+				OTHER_LDFLAGS = "-lrime.1";
 				PRODUCT_BUNDLE_IDENTIFIER = im.rime.inputmethod.Squirrel;
 				PRODUCT_NAME = Squirrel;
 				SDKROOT = macosx;
@@ -1227,7 +1222,7 @@
 					"$(OTHER_CPLUSPLUSFLAGS_QUOTED_FOR_TARGET_1)",
 					"$(OTHER_CPLUSPLUSFLAGS_QUOTED_FOR_TARGET_2)",
 				);
-				OTHER_LDFLAGS = "-lrime.1 -lopencc -lmarisa";
+				OTHER_LDFLAGS = "-lrime.1";
 				PRODUCT_BUNDLE_IDENTIFIER = im.rime.inputmethod.Squirrel;
 				PRODUCT_NAME = Squirrel;
 				SDKROOT = macosx;

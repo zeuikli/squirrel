@@ -1,0 +1,53 @@
+# Local best (generalization + commercial-safe): full_cw50 (pure Stoat stoat_lexicon 14 MB)
+#   - e4 (3,376): 2,928 (86.73%, CER 2.24%) — beats Project Key B (2,925, 86.64%)
+#   - Unseen 969: 762 (78.64%, CER 5.20%) — +25 vs c3_a65 (737), +21 vs 1.1.8.11 (741)
+# Seamless mid-sentence mixed zh-EN (NO Space, NO Shift, NO 3!):
+#   - lua_processor@*auto_split_en commits Chinese & splits trailing English word automatically
+#   - lua_filter@*en_only_when_exact hides garbage Chinese (塞喔塞/是喔儲存有人) under exact English
+patch:
+  translator/dictionary: stoat_lexicon
+  translator/max_sentences: 6
+  translator/max_homophones: 10
+  stoat/char_model/weight: 0.5
+  grammar/collocation_penalty: "-12"
+  "switches/@0":
+    name: ascii_mode
+    states: ["中文", "英文"]
+  # Zhiyin/vChewing-style Option+Delete (Alt+BackSpace) & Shift+BackSpace to forget a bad candidate from userdb
+  "key_binder/bindings/+":
+    - { when: has_menu, accept: Alt+BackSpace, send: Control+Delete }
+    - { when: has_menu, accept: Shift+BackSpace, send: Control+Delete }
+  "engine/processors":
+    - ascii_composer
+    - "lua_processor@*auto_split_en"
+    - recognizer
+    - key_binder
+    - speller
+    - punctuator
+    - selector
+    - navigator
+    - express_editor
+  "engine/translators":
+    - predict_translator
+    - punct_translator
+    - "table_translator@custom_phrase"
+    - script_translator
+    - "table_translator@inline_en"
+    - "lua_translator@*en_prefix_hint"
+  "engine/filters":
+    - "lua_filter@*filter_mark_sentence"
+    - "lua_filter@*filter_exact_reading_first"
+    - "simplifier@zh_cn"
+    - "simplifier@emoji"
+    - "simplifier@variant_normalize"
+    - "lua_filter@*en_only_when_exact"
+    - uniquifier
+  inline_en:
+    dictionary: inline_en
+    prism: inline_en
+    enable_completion: false
+    enable_sentence: false
+    enable_user_dict: false
+    comment_format:
+      - "xform/.*$/EN/"
+    initial_quality: 1.5

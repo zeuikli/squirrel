@@ -6,6 +6,8 @@
 //
 
 import InputMethodKit
+import Carbon.HIToolbox
+import Darwin
 
 final class SquirrelInputController: IMKInputController {
   private static let keyRollOver = 50
@@ -14,6 +16,15 @@ final class SquirrelInputController: IMKInputController {
   private static weak var current: SquirrelInputController?
   /// True when voice text can go out through the native IMK commit channel.
   static var canCommitVoiceText: Bool { current?.client != nil }
+
+  /// Returns true only when the active IMK client belongs to the application
+  /// captured for this voice turn.  A target app activation is asynchronous,
+  /// and the old client can remain alive briefly; using a bare non-nil client
+  /// in that window can send text to the wrong app or silently drop it.
+  static func canCommitVoiceText(to bundleIdentifier: String) -> Bool {
+    guard let client = current?.client else { return false }
+    return client.bundleIdentifier() == bundleIdentifier
+  }
 
   private weak var client: IMKTextInput?
   private let rimeAPI: RimeApi_stdbool = rime_get_api_stdbool().pointee
@@ -25,6 +36,14 @@ final class SquirrelInputController: IMKInputController {
   private var schemaId: String = ""
   private var inlinePreedit = false
   private var inlineCandidate = false
+  private var cachedLinear: Bool?
+  private var cachedVertical: Bool?
+  private var cachedChordTyping: Bool?
+  private var lastHostBefore: String?
+  private var savedAsciiModeBeforeSecure: Bool?
+  private static let maxHostContextChars = 64
+  private static let pressureReliefQueue = DispatchQueue(label: "org.squirrel.malloc-relief", qos: .utility)
+  private static var pressureReliefWorkItem: DispatchWorkItem?
   private var chordKeyCodes: [UInt32] = .init(repeating: 0, count: SquirrelInputController.keyRollOver)
   private var chordModifiers: [UInt32] = .init(repeating: 0, count: SquirrelInputController.keyRollOver)
   private var chordKeyCount: Int = 0
@@ -185,6 +204,17 @@ final class SquirrelInputController: IMKInputController {
     }
     if keyboardLayout != "" {
       client?.overrideKeyboard(withKeyboardNamed: keyboardLayout)
+    }
+    // Activation delivers no flagsChanged event, and NSEvent.modifierFlags
+    // only reflects this process's own event stream, so lastModifiers may
+    // disagree with the actual Caps Lock state by now. Seed it from the
+    // session-wide hardware state; otherwise the next Caps Lock press can
+    // compare equal to the stale lastModifiers and be dropped by the
+    // early-return in handle().
+    if CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift) {
+      lastModifiers.insert(.capsLock)
+    } else {
+      lastModifiers.remove(.capsLock)
     }
     preedit = ""
     if session != 0 {
@@ -399,6 +429,11 @@ private extension SquirrelInputController {
     currentApp = app
     session = rimeAPI.create_session()
     schemaId = ""
+    cachedLinear = nil
+    cachedVertical = nil
+    cachedChordTyping = nil
+    lastHostBefore = nil
+    savedAsciiModeBeforeSecure = nil
 
     if session != 0 {
       updateAppOptions()
@@ -427,18 +462,79 @@ private extension SquirrelInputController {
       _ = rimeAPI.destroy_session(session)
       session = 0
     }
+    cachedLinear = nil
+    cachedVertical = nil
+    cachedChordTyping = nil
+    lastHostBefore = nil
+    savedAsciiModeBeforeSecure = nil
     clearChord()
+    Self.scheduleMemoryPressureRelief(delay: 2.0)
+  }
+
+  /// Release reclaimable Malloc Small magazine pages back to macOS after idle pauses.
+  private static func scheduleMemoryPressureRelief(delay: TimeInterval) {
+    pressureReliefWorkItem?.cancel()
+    let item = DispatchWorkItem {
+      malloc_zone_pressure_relief(nil, 0)
+    }
+    pressureReliefWorkItem = item
+    pressureReliefQueue.asyncAfter(deadline: .now() + delay, execute: item)
+  }
+
+  /// Safely pass up to 64 chars immediately before the cursor to librime's
+  /// `stoat_host_before` property so context_v2 / stoat_chars.bin / octagram
+  /// can disambiguate homophones when starting a composition mid-document.
+  /// Strictly skipped in secure (password) input fields; never logged.
+  private func syncHostContextBeforeComposition() {
+    guard preedit.isEmpty, session != 0, let client = client else { return }
+    if IsSecureEventInputEnabled() {
+      if lastHostBefore != "" {
+        lastHostBefore = ""
+        rimeAPI.set_property(session, "stoat_host_before", "")
+      }
+      if savedAsciiModeBeforeSecure == nil {
+        let wasAscii = rimeAPI.get_option(session, "ascii_mode")
+        savedAsciiModeBeforeSecure = wasAscii
+        if !wasAscii {
+          rimeAPI.set_option(session, "ascii_mode", true)
+        }
+      }
+      return
+    } else if let restoreAscii = savedAsciiModeBeforeSecure {
+      savedAsciiModeBeforeSecure = nil
+      if !restoreAscii {
+        rimeAPI.set_option(session, "ascii_mode", false)
+      }
+    }
+    let sel = client.selectedRange()
+    guard sel.location != NSNotFound, sel.location > 0 else { return }
+    let start = max(0, sel.location - Self.maxHostContextChars)
+    let length = sel.location - start
+    guard length > 0,
+          let before = client.attributedSubstring(from: NSRange(location: start, length: length))?.string,
+          !before.isEmpty else {
+      return
+    }
+    if before != lastHostBefore {
+      lastHostBefore = before
+      before.withCString { cStr in
+        rimeAPI.set_property(session, "stoat_host_before", cStr)
+      }
+    }
   }
 
   func processKey(_ rimeKeycode: UInt32, modifiers rimeModifiers: UInt32) -> Bool {
     if let panel = NSApp.squirrelAppDelegate.panel {
-      if panel.linear != rimeAPI.get_option(session, "_linear") {
+      if cachedLinear != panel.linear {
         rimeAPI.set_option(session, "_linear", panel.linear)
+        cachedLinear = panel.linear
       }
-      if panel.vertical != rimeAPI.get_option(session, "_vertical") {
+      if cachedVertical != panel.vertical {
         rimeAPI.set_option(session, "_vertical", panel.vertical)
+        cachedVertical = panel.vertical
       }
     }
+    syncHostContextBeforeComposition()
 
     let handled = rimeAPI.process_key(session, Int32(rimeKeycode), Int32(rimeModifiers))
 
@@ -455,7 +551,12 @@ private extension SquirrelInputController {
       default:
         false
       }
-      if isChordingKey && rimeAPI.get_option(session, "_chord_typing") {
+      let chordEnabled = cachedChordTyping ?? {
+        let v = rimeAPI.get_option(session, "_chord_typing")
+        cachedChordTyping = v
+        return v
+      }()
+      if isChordingKey && chordEnabled {
         updateChord(keycode: rimeKeycode, modifiers: rimeModifiers)
       } else if (rimeModifiers & kReleaseMask.rawValue) == 0 {
         clearChord()
@@ -487,6 +588,7 @@ private extension SquirrelInputController {
       // swiftlint:disable:next identifier_name
       if let schema_id = status.schema_id, schemaId == "" || schemaId != String(cString: schema_id) {
         schemaId = String(cString: schema_id)
+        cachedChordTyping = nil
         NSApp.squirrelAppDelegate.loadSettings(for: schemaId)
         if let panel = NSApp.squirrelAppDelegate.panel {
           inlinePreedit = (panel.inlinePreedit && !rimeAPI.get_option(session, "no_inline")) || rimeAPI.get_option(session, "inline")
@@ -564,7 +666,10 @@ private extension SquirrelInputController {
       for i in 0..<numCandidates {
         let candidate = ctx.menu.candidates[i]
         candidates.append(candidate.text.map { String(cString: $0) } ?? "")
-        comments.append(candidate.comment.map { String(cString: $0) } ?? "")
+        let rawComment = candidate.comment.map { String(cString: $0) } ?? ""
+        comments.append(rawComment.contains("stoat:")
+          ? rawComment.split(whereSeparator: { $0.isWhitespace }).filter { !$0.hasPrefix("stoat:") }.joined(separator: " ")
+          : rawComment)
       }
       var labels = [String]()
       // swiftlint:disable identifier_name
@@ -592,9 +697,28 @@ private extension SquirrelInputController {
 
   func commit(string: String) {
     guard let client = client else { return }
+
+    let forceMarkedText =
+      session != 0 &&
+      rimeAPI.get_option(session, "force_marked_text_for_direct_commit")
+
+    // Direct commits such as full-width punctuation do not necessarily have an
+    // active marked-text phase. Some NSTextInputClient implementations require
+    // one before accepting insertText.
+    if forceMarkedText && preedit.isEmpty && !string.isEmpty {
+      let markedText = NSMutableAttributedString(string: string)
+      client.setMarkedText(
+        markedText,
+        selectionRange: NSRange(location: markedText.length, length: 0),
+        replacementRange: .empty
+      )
+    }
+
     client.insertText(string, replacementRange: .empty)
     preedit = ""
+    lastHostBefore = nil
     hidePalettes()
+    Self.scheduleMemoryPressureRelief(delay: 10.0)
   }
 
   func show(preedit: String, selRange: NSRange, caretPos: Int) {

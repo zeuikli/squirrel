@@ -11,16 +11,14 @@ sort: by_weight
 vocabulary: essay-zh-hant-mc-mixin
 #use_preset_vocabulary: true
 import_tables:
-  - terra_pinyin_onion
-  - terra_pinyin_onion_add
+  - chiakey  #本機研究詞庫，取代洋蔥中文詞表
   - mixin_bpmf  #內嵌注音文，混打。
   - bo_mixin_la
   # - bo_mixin_en  #《英文26字母和符號》  #此項打開時，bo_mixin_la 和 phrases.la_py_w 請關閉。
   - bo_mixin_jp
   # - bo_mixin_kr  #《韓文洋蔥形碼》  #此項打開時，bo_mixin_kr_hnc 請關閉。
   - bo_mixin_kr_hnc  #《韓文HNC羅馬字》  #此項打開時，bo_mixin_kr 請關閉。
-  - phrases.cht_en_w
-  - phrases.chtp
+  # phrases.cht_en_w and phrases.chtp excluded: Chinese lexical data is replaced by ChiaKey.
   # - phrases.cht  #《未標注拼音之中文詞庫》  #不建議打開。
   - phrases.en_o_w
   - phrases.la_py_w

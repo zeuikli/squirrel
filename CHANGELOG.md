@@ -1,3 +1,64 @@
+<a name="1.1.8.11"></a>
+## 1.1.8.11 (2026-12-20)
+
+### 手感與介面 | Typing Feel & Candidate UI
+- **完全對齊 `1.1.7.20` 空白鍵手感**：於 `bopomo_onion.schema.yaml` 移除 iOS 專用 `editor/bindings/space: noop` 與 `- predictor`，恢復 `- {accept: space, send: Return, when: paging}`。打完注音按空白立即上字且不再自動彈出下一詞預測框；連按空白正常輸入空白字元。
+- **保留 21 組官方原色＋新增 12 組 macOS 11–15 / 26 淺深色主題（共 33 組）**：完全保留官方 `rime/squirrel` 的 21 組原作者主題配色（預設維持 `color_scheme: native`），並依據官方主題格式新增 macOS 11 Big Sur、12 Monterey、13 Ventura、14 Sonoma、15 Sequoia 與 26 Tahoe（液態玻璃 `translucency: true`、`corner_radius: 12`）各淺／深色雙主題。
+- **語音設定加入 STT 性價比推薦選單（`VoiceSettingsView.swift`）**：新增 Groq `whisper-large-v3-turbo` / `whisper-large-v3` 模型切換選單、2026/12 各家 STT 每小時價格對照與「套用 Groq Turbo / Groq Large-v3 / Gemini Web」一鍵按鈕。
+- **候選視窗視覺與排版升級（`data/squirrel.yaml`）**：
+  - 改用 `PingFang TC` 16pt 主字體＋`SF Pro Text` 13pt 標籤＋`PingFang TC` 13pt 註解，移除標籤後多餘句點（`[label]  [candidate] [comment]`）。
+  - 圓角與留白：`corner_radius: 10`、`hilited_corner_radius: 6`、`border_height/width: 4`、`line_spacing: 7`、`spacing: 10`、`shadow_size: 2`、開啟 `show_paging: true`。
+  - `bopomo_onion` 每頁精簡為 `page_size: 6`，避免靠近視窗底部時裁切，左手 `QAZWSX` 快速選字。
+
+<a name="1.1.8.10"></a>
+## 1.1.8.10 (2026-12-20)
+
+### 新功能 | Features
+- **中英混合輸入**：於 `bopomo_onion.schema.yaml` 啟用 `recognizer/patterns/uppercase`（`^[A-Z][-_+.'0-9A-Za-z]*$`），搭配既有 `url:` / `email:` 與 `Shift_L: inline_ascii`，直接輸入 `GitHub`、`API`、`Swift`、`https://...` 等英文與網址無需手動切換輸入法。
+- **英文自動切換模式**：
+  - `data/squirrel.yaml` 的 `app_options` 補齊現代開發與啟動器 App 自動切至英文：`Cursor`、`Ghostty`、`Warp`、`Kitty`、`WezTerm`、`Raycast`、`1Password`、`Passwords`、`Keychain Access`。
+  - `SquirrelInputController.swift` 偵測 `IsSecureEventInputEnabled()`（密碼／安全輸入欄）時自動暫切英文，離開後自動還原原本中英狀態。
+
+<a name="1.1.8.9"></a>
+## 1.1.8.9 (2026-12-20)
+
+### 介面修正 | UI Fix
+- **隱藏內部 `stoat:sentence` 標記**：`SquirrelInputController.swift` 在送往候選視窗前自動過濾 `stoat:*` 內部 comment token（例如 `stoat:sentence`），保留實際使用者可見註解與原本的句子排序。
+
+<a name="1.1.8.8"></a>
+## 1.1.8.8 (2026-12-20)
+
+### 效能與記憶體 | Performance & Memory
+- **全數 4 個 Lua filter 完成延遲載入**：補齊 `filter_t9_group_rank.lua`、`filter_t9_abbrev_slots.lua` 與 `filter_t9_exact_reading_first.lua` 的 `ensure_map()` 延遲載入，確保所有輸入模式在啟動與閒置時皆不會預載 `1.0 MB` 的 `stoat_phonetic_reading_map.lua`。
+- **每鍵再省 1 次 FFI 呼叫**：`SquirrelInputController.swift` 將 `_chord_typing` 併入 session 快取（schema 切換與 session 重建時清除），合計每鍵省下 3 次 `rimeAPI.get_option` FFI 往返（`_linear`、`_vertical`、`_chord_typing`）。
+
+<a name="1.1.8.7"></a>
+## 1.1.8.7 (2026-12-20)
+
+### 效能與記憶體 | Performance & Memory
+- **實測 Footprint 驟降 29.8%（47 MB → 33 MB）**：
+  - `lua/filter_exact_reading_first.lua` 將 `stoat_phonetic_reading_map.lua`（1.0 MB 原始碼）改為**延遲載入**（僅於實際需要全拼／縮拼消歧義時才 `require`），使 `Malloc Small` dirty 由 `38 MB` 降至 `23 MB`（-39.5%）、reclaimable 由 `154 MB` 降至 `42 MB`（-72.7%），已超越千秋（40.5 MB）、狗哥（47.6 MB）、唯音（58.4 MB）、Taipo（129.5 MB）、如喜（150.6 MB）、善解（243.3 MB）與靈犀（280.9 MB）。
+  - `SquirrelInputController.swift` 新增閒置 `malloc_zone_pressure_relief(nil, 0)`（commit 後 10 秒、`destroySession` 後 2 秒，於 `.utility` 背景佇列執行）。
+- **降低每次按鍵 FFI 開銷**：快取 session 內的 `_linear` / `_vertical` 面板狀態，消除每次按鍵重複呼叫 2 次 `rimeAPI.get_option`。
+
+### 準確率 | Accuracy
+- **接通遊標前 64 字上下文（`stoat_host_before`）**：`SquirrelInputController.swift` 於每次新組字開始前安全讀取 `IMKTextInput.attributedSubstring`（最多 64 字，嚴格檢查 `IsSecureEventInputEnabled()` 避開密碼欄、絕不寫入 log），直接餵給 `librime 1.19.0` 已啟用的 `context_v2` / `stoat_chars.bin` / `octagram`。
+
+<a name="1.1.8.6"></a>
+## 1.1.8.6 (2026-12-20)
+
+### 修正 | Bug Fixes
+- **OpenCC 動態載入修正**：`sources/Voice/OpenCCBridge.mm` 改為透過 `dlopen` 動態載入随包 `libopencc.1.4.dylib` 的穩定 C API（保留 `RTLD_DEFAULT` 相容退回），並移除 `OTHER_LDFLAGS` 內過時的 `-lopencc -lmarisa` 靜態連結，徹底解決 `1.1.8.5` 啟動時的 `dyld: Symbol not found: __ZN6opencc6Config11NewFromFile...` 閃退問題（`1.1.8.5` 發布已移除）。
+- **版本號對齊**：修正 `Info.plist` 為 `1.1.8.6 (1.1.8.6)`。
+
+### 引擎與詞庫 | Engine & Lexicon
+- **librime 1.19.0 (`49c36d6d1`)**：包含 19/19 Stoat 補丁、`BUILD_MERGED_PLUGINS=ON`、零 `/opt/homebrew` 依賴（`@rpath` 自包含）。
+- **Stoat 台灣詞庫（PR #609 `aeb9373da`）**：`Rime::Prism/5.0`、隨包 `stoat_chars.bin`（`4,113,148 bytes`，`SHA-256: 945566a7...a333`）、補齊 4,056 筆台灣 `ge4` 讀音並移除 14 筆異常兒化列。
+
+### 語音輸入 | Voice Input
+- **橋接層強化**：`ChatGPTBridge.swift` 與 `GeminiWebBridge.swift` 新增 `navigationGeneration` 過期任務防護、`waitUntilReady(timeout: 15)`、25 秒 `AbortController` 逾時、`401/429`（ChatGPT）與 `400/401/403`（Gemini）權杖刷新重試、SSE `\r\n` 裁切、閒置回收 `recycleIfIdle(idleThreshold: 600)`。
+- **最新模型預設對齊**：ChatGPT cleanup 預設更新為 `gpt-6.3-astra`（可選 `gpt-6.2-sol` / `gpt-6.1-terra` / `gpt-6-luna`）；新增 `gemini_model` 設定並預設為 `gemini-helium`（可選 `gemini-4-carbon` / `gemini-4-neon` / `gemini-4-hydrogen` / `gemini-3.8-flash`；網頁端 bridge 自動跟隨登入帳號目前模型）。
+
 <a name="1.1.2"></a>
 ## 1.1.2 (2026-01-13)
 

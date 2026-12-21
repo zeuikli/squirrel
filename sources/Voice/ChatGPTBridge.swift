@@ -56,10 +56,14 @@ final class ChatGPTBridge: NSObject, WKNavigationDelegate, SpeechProvider {
   let webView: WKWebView
   private(set) var isReady = false
   private var readyWaiters: [CheckedContinuation<Void, Never>] = []
+  private var navigationGeneration: UInt64 = 0
+  private var lastActivity = Date()
+  private var lastReload = Date()
 
   private var cachedToken: String?
   private var tokenFetchedAt: Date = .distantPast
   private let tokenTTL: TimeInterval = 240
+  private let defaultTimeoutMs = 25_000
 
   override init() {
     let cfg = WKWebViewConfiguration()
@@ -75,7 +79,10 @@ final class ChatGPTBridge: NSObject, WKNavigationDelegate, SpeechProvider {
   /// cookies first (legacy path); otherwise rely on the persistent session
   /// established via the Settings UI login. Safe to call again to re-warm.
   func start(cookiesPath: String) async throws {
+    navigationGeneration &+= 1
     isReady = false
+    cachedToken = nil
+    tokenFetchedAt = .distantPast
     let store = webView.configuration.websiteDataStore.httpCookieStore
     if !cookiesPath.isEmpty {
       let cookies = try CookieLoader.load(from: cookiesPath)
@@ -84,6 +91,20 @@ final class ChatGPTBridge: NSObject, WKNavigationDelegate, SpeechProvider {
       await restoreSessionIfNeeded(into: store)
     }
     webView.load(URLRequest(url: URL(string: "https://chatgpt.com/")!))
+  }
+
+  /// Reload after a long idle stretch to bound WebContent memory growth.
+  func recycleIfIdle(idleThreshold: TimeInterval = 600) {
+    guard isReady else { return }
+    let now = Date()
+    guard now.timeIntervalSince(lastActivity) > idleThreshold,
+          now.timeIntervalSince(lastReload) > idleThreshold else { return }
+    navigationGeneration &+= 1
+    lastReload = now
+    isReady = false
+    cachedToken = nil
+    tokenFetchedAt = .distantPast
+    webView.reload()
   }
 
   /// Seed the shared store from the self-managed session file on a cold process
@@ -96,22 +117,41 @@ final class ChatGPTBridge: NSObject, WKNavigationDelegate, SpeechProvider {
     for c in cookies { await store.setCookie(c) }
   }
 
-  func waitUntilReady() async {
+  func waitUntilReady(timeout: TimeInterval = 15) async {
     if isReady { return }
     await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
       readyWaiters.append(cont)
+      Task { @MainActor [weak self] in
+        try? await Task.sleep(nanoseconds: UInt64(max(1.0, timeout) * 1_000_000_000))
+        guard let self, !self.isReady, !self.readyWaiters.isEmpty else { return }
+        self.resumeWaiters()
+      }
     }
   }
 
   nonisolated func webView(_ wv: WKWebView, didFinish nav: WKNavigation!) {
     Task { @MainActor in
+      let gen = self.navigationGeneration
       // small settle for any CF/app bootstrapping
       try? await Task.sleep(nanoseconds: 1_500_000_000)
+      guard self.navigationGeneration == gen else { return }
       self.isReady = true
-      let waiters = self.readyWaiters
-      self.readyWaiters.removeAll()
-      for w in waiters { w.resume() }
+      self.resumeWaiters()
     }
+  }
+
+  nonisolated func webView(_ wv: WKWebView, didFail nav: WKNavigation!, withError error: Error) {
+    Task { @MainActor in self.resumeWaiters() }
+  }
+
+  nonisolated func webView(_ wv: WKWebView, didFailProvisionalNavigation nav: WKNavigation!, withError error: Error) {
+    Task { @MainActor in self.resumeWaiters() }
+  }
+
+  private func resumeWaiters() {
+    let waiters = readyWaiters
+    readyWaiters.removeAll()
+    for w in waiters { w.resume() }
   }
 
   // MARK: - Auth
@@ -122,15 +162,21 @@ final class ChatGPTBridge: NSObject, WKNavigationDelegate, SpeechProvider {
       return t
     }
     let js = """
-    const r = await fetch('/api/auth/session', { credentials: 'include' });
-    const s = await r.json().catch(() => ({}));
-    return JSON.stringify({
-      status: r.status,
-      token: (s && s.accessToken) || null,
-      user: (s && s.user && (s.user.email || s.user.id)) || null
-    });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const r = await fetch('/api/auth/session', { credentials: 'include', signal: ctrl.signal });
+      const s = await r.json().catch(() => ({}));
+      return JSON.stringify({
+        status: r.status,
+        token: (s && s.accessToken) || null,
+        user: (s && s.user && (s.user.email || s.user.id)) || null
+      });
+    } catch (e) {
+      return JSON.stringify({ status: 0, error: String(e) });
+    } finally { clearTimeout(timer); }
     """
-    let json = try await runJSON(js, args: [:])
+    let json = try await runJSON(js, args: ["timeoutMs": defaultTimeoutMs])
     guard let token = json["token"] as? String, !token.isEmpty else {
       throw BridgeError.noAccount
     }
@@ -148,6 +194,7 @@ final class ChatGPTBridge: NSObject, WKNavigationDelegate, SpeechProvider {
   /// cleanup pass instead (SPEC §4.5b).
   func transcribe(audioURL: URL, language: String, model: String, prompt: String, durationMs: Double) async throws -> String {
     guard isReady else { throw BridgeError.notReady }
+    lastActivity = Date()
     let data = try Data(contentsOf: audioURL)
     let b64 = data.base64EncodedString()
     let name = audioURL.lastPathComponent
@@ -163,15 +210,22 @@ final class ChatGPTBridge: NSObject, WKNavigationDelegate, SpeechProvider {
       fd.append('file', blob, filename);
       fd.append('language', language);
       fd.append('duration_ms', String(durationMs));
-      const res = await fetch('/backend-api/transcribe', {
-        method: 'POST', body: fd, credentials: 'include',
-        headers: { 'Authorization': 'Bearer ' + token, 'oai-language': language }
-      });
-      return JSON.stringify({ status: res.status, body: (await res.text()).slice(0, 4000) });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch('/backend-api/transcribe', {
+          method: 'POST', body: fd, credentials: 'include', signal: ctrl.signal,
+          headers: { 'Authorization': 'Bearer ' + token, 'oai-language': language }
+        });
+        return JSON.stringify({ status: res.status, body: (await res.text()).slice(0, 4000) });
+      } catch (e) {
+        return JSON.stringify({ status: 0, body: String(e) });
+      } finally { clearTimeout(timer); }
       """
       return try await runJSON(js, args: [
         "audioB64": b64, "filename": name, "mime": mime,
-        "language": language, "durationMs": Int(durationMs.rounded()), "token": token
+        "language": language, "durationMs": Int(durationMs.rounded()),
+        "token": token, "timeoutMs": defaultTimeoutMs
       ])
     }
 
@@ -200,49 +254,70 @@ final class ChatGPTBridge: NSObject, WKNavigationDelegate, SpeechProvider {
   /// Send `prompt + raw` to /backend-api/conversation; return the cleaned text.
   func cleanup(raw: String, prompt: String, model: String, language: String) async throws -> String {
     guard isReady else { throw BridgeError.notReady }
+    lastActivity = Date()
     let message = VoicePrompts.cleanupMessage(prompt: prompt, raw: raw)
-    let token = try await accessToken()
-    let js = """
-    const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
-      : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-          const r = Math.random()*16|0; return (c==='x'?r:(r&3|8)).toString(16); }));
-    const body = {
-      action: 'next',
-      messages: [{ id: uuid(), author: { role: 'user' },
-        content: { content_type: 'text', parts: [message] } }],
-      parent_message_id: 'client-created-root',
-      model: model,
-      timezone_offset_min: new Date().getTimezoneOffset(),
-      history_and_training_disabled: true,
-      conversation_mode: { kind: 'primary_assistant' }
-    };
-    const res = await fetch('/backend-api/conversation', {
-      method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token,
-                 'accept': 'text/event-stream', 'oai-language': language },
-      body: JSON.stringify(body)
-    });
-    if (!res.ok) return JSON.stringify({ status: res.status, error: (await res.text()).slice(0, 400) });
-    const ctext = await res.text();
-    let answer = '';
-    for (const line of ctext.split('\\n')) {
-      if (!line.startsWith('data: ')) continue;
-      const p = line.slice(6);
-      if (p === '[DONE]') break;
+
+    func attempt(_ token: String) async throws -> [String: Any] {
+      let js = """
+      const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
+        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+            const r = Math.random()*16|0; return (c==='x'?r:(r&3|8)).toString(16); }));
+      const body = {
+        action: 'next',
+        messages: [{ id: uuid(), author: { role: 'user' },
+          content: { content_type: 'text', parts: [message] } }],
+        parent_message_id: 'client-created-root',
+        model: model,
+        timezone_offset_min: new Date().getTimezoneOffset(),
+        history_and_training_disabled: true,
+        conversation_mode: { kind: 'primary_assistant' }
+      };
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
-        const o = JSON.parse(p);
-        const m = o.message || (o.v && o.v.message);
-        if (m && m.author && m.author.role === 'assistant'
-            && m.content && Array.isArray(m.content.parts)) {
-          const s = m.content.parts.join('');
-          if (s && s.length >= answer.length) answer = s;
+        const res = await fetch('/backend-api/conversation', {
+          method: 'POST', credentials: 'include', signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token,
+                     'accept': 'text/event-stream', 'oai-language': language },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) return JSON.stringify({ status: res.status, error: (await res.text()).slice(0, 400) });
+        const ctext = await res.text();
+        let answer = '';
+        for (const rawLine of ctext.split('\\n')) {
+          const line = rawLine.trimEnd();
+          if (!line.startsWith('data: ')) continue;
+          const p = line.slice(6).trim();
+          if (p === '[DONE]') break;
+          try {
+            const o = JSON.parse(p);
+            const m = o.message || (o.v && o.v.message);
+            if (m && m.author && m.author.role === 'assistant'
+                && m.content && Array.isArray(m.content.parts)) {
+              const s = m.content.parts.join('');
+              if (s && s.length >= answer.length) answer = s;
+            }
+          } catch (e) {}
         }
-      } catch (e) {}
+        return JSON.stringify({ status: res.status, text: answer });
+      } catch (e) {
+        return JSON.stringify({ status: 0, error: String(e) });
+      } finally { clearTimeout(timer); }
+      """
+      return try await runJSON(js, args: [
+        "message": message, "model": model, "token": token,
+        "language": language, "timeoutMs": defaultTimeoutMs
+      ])
     }
-    return JSON.stringify({ status: res.status, text: answer });
-    """
-    let json = try await runJSON(js, args: ["message": message, "model": model, "token": token, "language": language])
-    let status = (json["status"] as? Int) ?? 0
+
+    var token = try await accessToken()
+    var json = try await attempt(token)
+    var status = (json["status"] as? Int) ?? 0
+    if status == 401 || status == 429 {
+      token = try await accessToken(forceRefresh: true)
+      json = try await attempt(token)
+      status = (json["status"] as? Int) ?? 0
+    }
     guard status == 200 else {
       throw BridgeError.http(status, (json["error"] as? String) ?? "")
     }
