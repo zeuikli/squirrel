@@ -96,10 +96,14 @@ else
   exit 1
 fi
 
+# 每次安裝完一律執行 fix-input-source.sh：清殘留註冊、確保選單只有一個「鼠鬚管」並切換過去。
+# 用 bash 直接呼叫（不依賴執行權限）；缺檔或失敗不中斷安裝，但會明確提示。
 FIX="$(cd "$(dirname "$0")" && pwd)/fix-input-source.sh"
-if [ -x "$FIX" ]; then
-  echo "→ 確認輸入來源（選單出現「鼠鬚管」並切換過去）…"
-  "$FIX" || true
+echo "→ 確認輸入來源（選單出現單一「鼠鬚管」並切換過去）…"
+if [ -f "$FIX" ]; then
+  bash "$FIX" || echo "⚠️  fix-input-source.sh 回報問題，請稍後手動重跑：bash \"$FIX\""
+else
+  echo "⚠️  找不到 fix-input-source.sh（請整個 DMG 內容一起執行）"
 fi
 
 if [ "$RESET_PERMS" = 1 ]; then
