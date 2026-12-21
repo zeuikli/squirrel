@@ -6,8 +6,8 @@
 #   - lua_filter@*en_only_when_exact hides garbage Chinese (塞喔塞/是喔儲存有人) under exact English
 patch:
   translator/dictionary: stoat_lexicon
-  translator/max_sentences: 8
-  translator/max_homophones: 12
+  translator/max_sentences: 6
+  translator/max_homophones: 10
   stoat/char_model/weight: 0.5
   grammar/collocation_penalty: "-12"
   "switches/@0":
