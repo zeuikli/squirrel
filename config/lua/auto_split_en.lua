@@ -15,6 +15,12 @@ local ZHUYIN_NON_ALPHA = {
   ["1"] = true, ["2"] = true, ["5"] = true, ["8"] = true, ["9"] = true,
   ["0"] = true, [";"] = true, ["-"] = true, [","] = true, ["."] = true, ["/"] = true,
 }
+-- High-frequency toneless particle Zhuyin tails commonly typed WITHOUT pressing 7/Space:
+-- 了(xk), 嗎(a8), 吧(18), 呢(nk), 的(2k), 個(ek), 著(5k), 啊(8), 呀(u8), 喔(i)
+local PARTICLE_TAILS = {
+  ["xk"] = true, ["a8"] = true, ["18"] = true, ["nk"] = true,
+  ["2k"] = true, ["ek"] = true, ["5k"] = true,
+}
 
 local function load_en_words()
   local words = {}
@@ -144,8 +150,23 @@ function M.func(key, env)
     return 1 -- kAccepted
   end
 
-  -- Case 2: zh -> EN (lowercase) when trailing letters after last tone match an exact inline_en word
+  -- Case 2b: EN -> zh auto-split for toneless particle typed WITHOUT 7/Space (e.g. buildxk -> build + 了)
   local full = inp .. ch
+  if env.en_words and #full >= 5 then
+    local zh_tail = full:sub(-2)
+    local en_prefix = full:sub(1, -3)
+    if PARTICLE_TAILS[zh_tail] and en_prefix:match("^[A-Za-z]+$") then
+      local fix = env.en_words[en_prefix:lower()]
+      if fix and not env.en_words[full:lower()] then
+        ctx:clear()
+        env.engine:commit_text(fix)
+        ctx.input = zh_tail
+        return 1 -- kAccepted
+      end
+    end
+  end
+
+  -- Case 2: zh -> EN (lowercase) when trailing letters after last tone match an exact inline_en word
   local last_tone = nil
   for i = #full, 1, -1 do
     local c = full:sub(i, i)
