@@ -1,12 +1,14 @@
-# Local best: stoat_slim_c4_a65 (8.8 MB, 2,956/3,376 = 87.56%, CER 1.97%)
+# Local best (generalization + commercial-safe): full_cw50 (pure Stoat stoat_lexicon 14 MB)
+#   - e4 (3,376): 2,928 (86.73%, CER 2.24%) — beats Project Key B (2,925, 86.64%)
+#   - Unseen 969: 762 (78.64%, CER 5.20%) — +25 vs c3_a65 (737), +21 vs 1.1.8.11 (741)
 # Seamless mid-sentence mixed zh-EN (NO Space, NO Shift, NO 3!):
 #   - lua_processor@*auto_split_en commits Chinese & splits trailing English word automatically
 #   - lua_filter@*en_only_when_exact hides garbage Chinese (塞喔塞/是喔儲存有人) under exact English
 patch:
-  translator/dictionary: stoat_slim_c4_a65
+  translator/dictionary: stoat_lexicon
   translator/max_sentences: 8
   translator/max_homophones: 12
-  stoat/char_model/weight: 0.65
+  stoat/char_model/weight: 0.5
   grammar/collocation_penalty: "-12"
   "switches/@0":
     name: ascii_mode
