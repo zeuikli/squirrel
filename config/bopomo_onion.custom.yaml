@@ -19,7 +19,13 @@ patch:
     - selector
     - navigator
     - express_editor
-  "engine/translators/@next": "table_translator@inline_en"
+  "engine/translators":
+    - predict_translator
+    - punct_translator
+    - "table_translator@custom_phrase"
+    - script_translator
+    - "table_translator@inline_en"
+    - "lua_translator@*en_prefix_hint"
   "engine/filters":
     - "lua_filter@*filter_mark_sentence"
     - "lua_filter@*filter_exact_reading_first"
