@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Build a compressed, 100% pure-Stoat Rime lexicon by pruning low-weight long phrases.
+"""Build a compressed, 100% pure-Stoat Rime lexicon with tiered length/weight pruning.
 
 Preserves LAST-WINS import order (stoat_taiwan / stoat_modern override stoat_phrases),
 and keeps ALL 1..max_keep_len character words regardless of weight because 1-3 char
 everyday phrases are critical for homophone disambiguation.
 
-Recommended setting (Pareto winner, beats Project Key B at 8.8 MB / p50 24.71 ms):
-  --max-keep-len 3 --min-long-weight 4
-  with bopomo_onion.custom.yaml patch: stoat/char_model/weight: 0.55
+Optional tiered flags (--min-w4, --min-w5) allow preserving 4-char idioms (e.g. 三心二意 w=2,
+變幻莫測 w=3) while aggressively trimming low-weight 5+ char phrases (which show 0.00% delta
+on both e4 3,376 and unseen 969 up to w<10):
+
+Validated Pareto points (char_model.weight=0.5, collocation_penalty=-12, max_sentences=8, max_homophones=12):
+  Full pure Stoat (14.0 MB):  e4 2,928 (86.73%) | unseen969 762 (78.64%, CER 5.20%)
+  --min-w4 2 --min-w5 10 (11.54 MB): e4 2,920 (86.49%) | unseen969 760 (78.43%, CER 5.33%)
+  --min-w4 3 --min-w5 10 (10.07 MB): e4 2,909 (86.17%) | unseen969 757 (78.12%, CER 5.42%)
+  --min-w4 4 --min-w5 10  (8.71 MB): e4 2,909 (86.17%) | unseen969 752 (77.61%, CER 5.59%)
 """
 from __future__ import annotations
 
@@ -32,15 +38,20 @@ def iter_rows(path: Path):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Prune Stoat lexicon cleanly for size and latency")
+    parser = argparse.ArgumentParser(description="Tiered pure-Stoat lexicon pruner for size and latency")
     parser.add_argument(
         "--stoat-dir",
         default=str(Path.home() / "Library/Input Methods/Squirrel.app/Contents/SharedSupport"),
     )
     parser.add_argument("--out", required=True)
     parser.add_argument("--max-keep-len", type=int, default=3, help="Keep all phrase entries with len <= N")
-    parser.add_argument("--min-long-weight", type=float, default=4.0, help="Keep longer phrases with weight >= W")
+    parser.add_argument("--min-long-weight", type=float, default=4.0, help="Fallback threshold for len > max-keep-len")
+    parser.add_argument("--min-w4", type=float, default=None, help="Override min weight for 4-char phrases/idioms")
+    parser.add_argument("--min-w5", type=float, default=None, help="Override min weight for 5+-char phrases")
     args = parser.parse_args()
+
+    w4_min = args.min_long_weight if args.min_w4 is None else args.min_w4
+    w5_min = args.min_long_weight if args.min_w5 is None else args.min_w5
 
     shared = Path(args.stoat_dir)
     core_first = [
@@ -68,7 +79,13 @@ def main() -> None:
             fw = float(w)
         except ValueError:
             fw = 999.0  # preserve percentage / special entries
-        if len(t) <= args.max_keep_len or fw >= args.min_long_weight:
+        L = len(t)
+        keep = (
+            L <= args.max_keep_len
+            or (L == 4 and fw >= w4_min)
+            or (L >= 5 and fw >= w5_min)
+        )
+        if keep:
             entries[(t, c)] = w
             kept_phrases += 1
         else:
@@ -85,8 +102,8 @@ def main() -> None:
     with out_path.open("w", encoding="utf-8") as fh:
         fh.write(
             f"# Rime dictionary\n# encoding: utf-8\n"
-            f"# Pruned pure-Stoat lexicon: keep len<={args.max_keep_len} or weight>={args.min_long_weight}\n"
-            f"---\nname: {name}\nversion: \"2026.12.20\"\nsort: by_weight\n"
+            f"# Tiered pure-Stoat lexicon: keep len<={args.max_keep_len}, len==4 w>={w4_min}, len>=5 w>={w5_min}\n"
+            f"---\nname: {name}\nversion: \"2026.12.21\"\nsort: by_weight\n"
             f"vocabulary: stoat_frequency\nmax_phrase_length: 1\n...\n"
         )
         for (t, c), w in entries.items():
