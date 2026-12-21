@@ -101,6 +101,29 @@ function M.init(env)
   end
   env.en_buckets = buckets
   env.last_shift_ts = 0
+  env.sel_len = 0
+end
+
+-- Append a user-added phrase (text + raw Zhuyin code) to bopomo_onion_phrase.txt (Zhiyin/vChewing-style)
+local function append_custom_phrase(text, code)
+  if not text or text == "" or not code or code == "" then return false end
+  local ud = (rime_api and rime_api.get_user_data_dir) and rime_api.get_user_data_dir() or "/Users/zeuik/Library/Rime"
+  local path = ud .. "/bopomo_onion_phrase.txt"
+  local f = io.open(path, "r")
+  if f then
+    for line in f:lines() do
+      if line:sub(1, #text + 1) == (text .. "\t") then
+        f:close()
+        return false -- already exists
+      end
+    end
+    f:close()
+  end
+  local out = io.open(path, "a")
+  if not out then return false end
+  out:write(text .. "\t" .. code .. "\t100\n")
+  out:close()
+  return true
 end
 
 -- True when s looks like a URL, email, file path, code identifier, version, or time
@@ -128,6 +151,43 @@ function M.func(key, env)
   end
 
   local kc = key.keycode
+
+  -- Feature C (Zhiyin/vChewing-style Shift+Left/Right + Return inline add-phrase):
+  -- Select 2..8 chars from the current candidate with Shift+Left/Right, then press Return
+  -- (or press Shift+Return directly on the whole candidate) to save it into bopomo_onion_phrase.txt!
+  if key:shift() and (kc == 0xff51 or kc == 0xff53) then
+    local cand = ctx:get_selected_candidate()
+    if cand and cand.text then
+      local clen = utf8.len(cand.text) or 0
+      if kc == 0xff51 then
+        env.sel_len = math.min(clen, math.min(8, (env.sel_len or 0) + 1))
+      else
+        env.sel_len = math.max(0, (env.sel_len or 0) - 1)
+      end
+      return 1 -- kAccepted
+    end
+  end
+  if kc == 0xff0d and (key:shift() or (env.sel_len and env.sel_len >= 2)) then
+    local cand = ctx:get_selected_candidate()
+    if cand and cand.text and not inp:match("^[A-Za-z0-9%._:/@%-]+$") then
+      local txt = cand.text
+      local total_len = utf8.len(txt) or 0
+      if env.sel_len and env.sel_len >= 2 and env.sel_len < total_len then
+        local start_pos = utf8.offset(txt, total_len - env.sel_len + 1)
+        if start_pos then txt = txt:sub(start_pos) end
+      end
+      if total_len >= 2 and (utf8.len(txt) or 0) >= 2 then
+        append_custom_phrase(txt, inp)
+        env.sel_len = 0
+        ctx:clear()
+        env.engine:commit_text(cand.text)
+        return 1 -- kAccepted
+      end
+    end
+    env.sel_len = 0
+  elseif kc ~= 0xffe1 and kc ~= 0xffe2 then
+    env.sel_len = 0
+  end
 
   -- Feature A (Zhiyin-style double-Shift rescue):
   -- Double-tapping Shift while composing immediately commits the raw ASCII buffer

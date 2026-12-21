@@ -13,9 +13,10 @@ patch:
   "switches/@0":
     name: ascii_mode
     states: ["中文", "英文"]
-  # Zhiyin/vChewing-style Option+Delete (Alt+BackSpace) to forget a bad candidate from userdb
+  # Zhiyin/vChewing-style Option+Delete (Alt+BackSpace) & Shift+BackSpace to forget a bad candidate from userdb
   "key_binder/bindings/+":
     - { when: has_menu, accept: Alt+BackSpace, send: Control+Delete }
+    - { when: has_menu, accept: Shift+BackSpace, send: Control+Delete }
   "engine/processors":
     - ascii_composer
     - "lua_processor@*auto_split_en"
