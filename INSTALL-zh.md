@@ -1,52 +1,49 @@
-# 鼠鬚管（語音版）安裝說明
+# 鼠鬚管（Stoat 版）安裝說明
 
-> 客製版 Squirrel：內建洋蔥注音 plus 詞庫 + 按住右 ⌥ 語音輸入 + 圖形化偏好設定。
-> macOS 13+。本套件含洋蔥詞庫，**僅供個人／內部使用**；公開散佈請先取得
-> [Onion_Rime_Files](https://github.com/oniondelta/Onion_Rime_Files) 作者授權。
+> 客製版 Squirrel（librime 1.19.0）：洋蔥注音＋Stoat 詞庫、按住右 ⌥ 語音輸入、英文單字提示／錯字自動修正、圖形化偏好設定。
+> 需求：**Apple Silicon（arm64）、macOS 13 以上**。本套件含洋蔥詞庫，**僅供個人／內部使用**；
+> 公開散佈請先取得 [Onion_Rime_Files](https://github.com/oniondelta/Onion_Rime_Files) 作者授權。
+
+## DMG 內容
+
+| 檔案 | 用途 |
+|------|------|
+| `Squirrel.app` | 輸入法本體 |
+| `install.sh` | 一鍵安裝（建議）：停舊版 → 備份 → 複製 → 清隔離 → 註冊 → 啟用 → 切換 |
+| `fix-input-source.sh` | 選單列沒有「鼠鬚管」、或沒切過去時的修復 |
+| `reset-permissions.sh` | 重裝後「開關看似開著卻沒作用」時，重設隱私權授權 |
+| `Applications` 捷徑 | 僅供手動拖曳（不建議，見方式 B） |
 
 ---
 
-## 方式 A：DMG 自動安裝（建議）
+## 方式 A：install.sh 一鍵安裝（建議）
 
-1. 雙擊開啟 `Squirrel-custom-1.1.6.dmg`。
-2. 開「終端機」，把 DMG 視窗裡的 `install.sh` **拖進終端機視窗**，按 Enter 執行。
-   腳本會自動：停止舊版 → 備份到垃圾桶 → 複製安裝 → 清除下載隔離（quarantine）→ 註冊 → 清除既有（含重複殘留）的輸入來源 → **重新啟用單一輸入法項目 → 選用並啟動鼠鬚管**。
-   正常輸出會看到 `Enable succeeds` 與 `Selection succeeds` 兩行 —— **無需到「系統設定」手動移除／重新加入輸入法**。
-3. 選單列即可看到並選「**鼠鬚管**」開始使用。
-4. （建議）**登出 macOS 再登入一次**：僅為清除先前反覆安裝在系統累積的「重複鼠鬚管」選單項（純外觀）；登出前輸入法已可正常使用。
-5. 完成首次設定（見下方「首次設定」）。
+1. 雙擊開啟 `Squirrel-stoat-1.19.0-r16-arm64.dmg`。
+2. 開「終端機」，把 DMG 視窗裡的 `install.sh` **拖進終端機視窗**，按 Enter。
+   - 若之後常發生授權失效，改用 `install.sh --reset-permissions`（安裝完順便重設授權，見「隱私權授權」）。
+3. 看到 `✅ 安裝完成` 與 `✅ 鼠鬚管已啟用並切換為目前輸入法`，選單列即出現「**鼠鬚管**」並已選用。
+4. **首次切換會自動部署詞庫（一次性，約 1–2 分鐘）**，完成時有系統通知；之後皆為秒級。
+5. 完成下方「首次設定」。
 
-> 萬一選單列沒出現鼠鬚管：**重跑一次 `install.sh`** 即可（已內建註冊＋啟用＋選用）；通常不需要進系統設定手動加入。
+> 腳本不會動你的 `~/Library/Rime`，個人詞頻（`*.userdb`）與自訂設定都保留。舊版 app 會被搬到垃圾桶備份。
 
-## 方式 B：手動複製替換（已裝過鼠鬚管／進階使用者）
+## 方式 B：手動安裝（進階）
 
-1. 結束運行中的鼠鬚管：
-   ```bash
-   killall Squirrel
-   ```
-2. 備份並移除舊版（官方版若裝在 `/Library/Input Methods/` 需 `sudo`；本客製版裝使用者層級）：
-   ```bash
-   mv ~/Library/Input\ Methods/Squirrel.app ~/.Trash/   # 有舊版才需要
-   ```
-3. 從 DMG（或建置產物）複製新版並清除隔離屬性：
-   ```bash
-   cp -R "/Volumes/Squirrel 鼠鬚管（語音版）/Squirrel.app" ~/Library/Input\ Methods/
-   xattr -dr com.apple.quarantine ~/Library/Input\ Methods/Squirrel.app
-   ```
-4. 註冊輸入法，先全停用以清除既有（含重複殘留）項目，再加回並選用單一繁體項目：
-   ```bash
-   APP=~/Library/Input\ Methods/Squirrel.app/Contents/MacOS/Squirrel
-   "$APP" --register-input-source
-   "$APP" --disable-input-source
-   "$APP" --enable-input-source im.rime.inputmethod.Squirrel.Hant
-   "$APP" --select-input-source im.rime.inputmethod.Squirrel.Hant
-   open ~/Library/Input\ Methods/Squirrel.app
-   ```
-   應看到 `Enable succeeds` 與 `Selection succeeds`，選單列即出現鼠鬚管。
-5. （建議）**登出再登入一次**清除重複選單項（純外觀，非必要）。
-6. 完成首次設定（見下方）。
+```bash
+killall Squirrel 2>/dev/null
+mv ~/Library/Input\ Methods/Squirrel.app ~/.Trash/ 2>/dev/null    # 有舊版才需要
+cp -R "/Volumes/Squirrel 鼠鬚管（r16・5304e30）/Squirrel.app" ~/Library/Input\ Methods/
+xattr -dr com.apple.quarantine ~/Library/Input\ Methods/Squirrel.app   # 只清隔離；不要用 xattr -cr（會破壞簽章）
+APP=~/Library/Input\ Methods/Squirrel.app/Contents/MacOS/Squirrel
+"$APP" --register-input-source
+"$APP" --enable-input-source im.rime.inputmethod.Squirrel.Hant
+"$APP" --select-input-source im.rime.inputmethod.Squirrel.Hant
+open ~/Library/Input\ Methods/Squirrel.app
+```
 
-> 兩種方式都會保留你的個人詞頻（`~/Library/Rime/*.userdb`），不會被覆蓋。
+之後若選單列沒出現鼠鬚管，執行 DMG 內的 `fix-input-source.sh`。
+
+> 為什麼不建議只把 app 拖進「應用程式」：輸入法必須在 `~/Library/Input Methods`，並向系統註冊、啟用、選用，這些 `install.sh` 都會做。
 
 ---
 
@@ -54,8 +51,9 @@
 
 ### 1. 注音輸入（裝完即用）
 
-預設方案為「☆注音(洋蔥plus版)☆」。**首次切換到鼠鬚管會自動部署詞庫（一次性，約 1–2 分鐘）**，完成時有系統通知；之後皆為秒級。編譯產物放在 `~/Library/Rime/build/`。
-`Ctrl+\`` 開方案選單；右鍵輸入法圖示 → **Preferences…** 可調外觀、候選數、預設中英模式、選字標籤等。
+預設方案為「洋蔥注音」（`bopomo_onion`）。**首次切換到鼠鬚管會自動部署詞庫（一次性，約 1–2 分鐘）**，完成時有系統通知；之後皆為秒級。編譯產物放在 `~/Library/Rime/build/`。
+`Ctrl+\`` 開方案選單；右鍵輸入法圖示 → **Preferences…** 可調外觀、候選字／註解字級、換頁箭頭、預設中英模式、候選數、**English hints（英文單字提示：開關、幾個字母後開始、最多幾筆）** 等。
+> 設定視窗只會列出這個版本實際內含的方案，按 Apply 不會動到你手寫的 `default.custom.yaml`（Shift 切換等設定會保留）。
 
 ### 2. 語音輸入權限（一次性）
 
@@ -89,14 +87,26 @@
 
 ---
 
+## 隱私權授權（重裝後失效時）
+
+本版為 ad-hoc 簽章，**每次重裝簽章指紋都會變**，系統設定裡 Squirrel 的開關可能看似開著卻被拒絕。處理：
+
+- 介面：右鍵輸入法 → **Voice Input Settings…** → Permissions 區 → **Reset & re-grant permissions**，依序按允許。
+- 腳本：執行 DMG 內 `reset-permissions.sh`（或 `install.sh --reset-permissions`），再到「系統設定 → 隱私權與安全性」把 Squirrel 重新打開。
+- 手動：系統設定該列表選取 Squirrel → **−** 移除 → **＋** 重新加入。
+
+---
+
 ## 疑難排解
+
 
 | 症狀 | 處理 |
 |------|------|
-| 登入後選單列沒有鼠鬚管 | 系統設定 → 鍵盤 → 輸入方式手動 ＋ 加入 |
-| 輸入法選單出現幾十個重複「鼠鬚管」 | 反覆安裝的殘留：執行 `~/Library/Input\ Methods/Squirrel.app/Contents/MacOS/Squirrel --disable-input-source` → **登出再登入**；或重跑 install.sh（已內建清除步驟）|
+| 選單列沒有鼠鬚管／沒切過去 | 執行 DMG 內 `fix-input-source.sh`（清殘留註冊 → 啟用 → 切換 → 驗證）；仍沒有就**登出再登入**一次 |
+| 完全打不出字 | 看 `~/Library/Rime/default.custom.yaml` 的 `schema_list` 是否列了本版沒有的方案（只應有 `bopomo_onion` 等）；刪掉該檔（或還原）後右鍵輸入法 → 重新部署 |
+| 輸入法選單出現多個重複「鼠鬚管」 | 反覆安裝的殘留：執行 `fix-input-source.sh` → **登出再登入** |
 | 按右 ⌥ 完全沒反應 | Preferences → Voice 看權限是否全綠；輔助使用未授權則開啟 |
-| 權限開了又自動關閉 | 系統設定該列表選取 Squirrel → **− 移除 → ＋ 重新加入** → 重啟輸入法 |
+| 權限開了又自動關閉 | 見上方「隱私權授權」：Reset & re-grant permissions |
 | VSCode/Electron app 沒上字 | 需「輔助使用」權限才能自動貼上；於 Preferences → Voice 確認該權限為 ✓ |
 | 辨識成功但文字進到別的視窗 | 已修正（鎖定按鍵當下的 app）；若仍偶發，講話時讓目標視窗保持在最前 |
 | 有提示音但不出字 | 後端問題：檢查 Groq key／ChatGPT 或 Gemini 登入狀態（Preferences → Voice → Check status）|
@@ -114,4 +124,5 @@
 killall Squirrel
 rm -rf ~/Library/Input\ Methods/Squirrel.app
 # 個人詞庫與設定（可選）：rm -rf ~/Library/Rime
+# 隱私權授權（可選）：tccutil reset All im.rime.inputmethod.Squirrel
 ```
