@@ -1,7 +1,15 @@
--- Clean prefix-free mixed zh-EN filter for bopomo_onion.
--- If an exact inline_en English word is matched (e.g. github, onion, push, review),
--- suppress garbage Chinese decodings like 塞喔塞 / 是喔儲存有人 so only English shows.
+-- Zero-allocation fast-path filter for bopomo_onion.
+-- On Chinese keystrokes (any tone/space/non-alpha in input), yields directly with zero buffering!
+-- On pure ASCII English exact match, hides garbage Chinese candidates (塞喔塞 / 是喔儲存有人).
 local function filter(input, env)
+  local inp = env.engine.context.input
+  if not inp or not inp:match("^[A-Za-z]+$") then
+    for cand in input:iter() do
+      yield(cand)
+    end
+    return
+  end
+
   local cands = {}
   local has_en = false
   for cand in input:iter() do

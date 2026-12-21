@@ -1,12 +1,10 @@
--- Lightweight live English prefix & spelling hint translator (uses 7.3KB inline_en_hot.txt).
--- Shows instant candidates like "build" (for "bui"), "GitHub" (for "git"), "review" (for "rev")
--- while typing English so users get immediate feedback before finishing the word.
--- Zero collisions with short Zhuyin (only activates for len >= 3 pure ASCII letters).
+-- Ultra-fast first-letter-bucketed English prefix hint translator (uses 7.3KB inline_en_hot.txt).
+-- Only allocates/scans the matching single-letter bucket for pure ASCII len >= 3 inputs.
 
 local M = {}
 
 local function load_hot()
-  local list = {}
+  local buckets = {}
   local seen = {}
   local candidates = {}
   if rime_api and rime_api.get_user_data_dir then
@@ -22,7 +20,7 @@ local function load_hot()
     f = io.open(p, "r")
     if f then break end
   end
-  if not f then return list end
+  if not f then return buckets end
   for line in f:lines() do
     line = line:gsub("\r$", "")
     local text, code = line:match("^([^\t]+)\t([^\t]+)")
@@ -30,28 +28,37 @@ local function load_hot()
       local cl = code:lower()
       if #cl >= 3 and cl:match("^[a-z]+$") and not seen[text] then
         seen[text] = true
-        list[#list + 1] = { text = text, code = cl }
+        local b = cl:sub(1, 1)
+        local arr = buckets[b]
+        if not arr then
+          arr = {}
+          buckets[b] = arr
+        end
+        arr[#arr + 1] = { text = text, code = cl }
       end
     end
   end
   f:close()
-  return list
+  return buckets
 end
 
 function M.init(env)
-  env.hot = load_hot()
+  env.buckets = load_hot()
 end
 
 function M.func(input, seg, env)
-  if not env.hot or #input < 3 or not input:match("^[A-Za-z]+$") then
+  if not env.buckets or #input < 3 or not input:match("^[A-Za-z]+$") then
     return
   end
   local low = input:lower()
+  local arr = env.buckets[low:sub(1, 1)]
+  if not arr then return end
   local count = 0
-  for _, item in ipairs(env.hot) do
+  for i = 1, #arr do
+    local item = arr[i]
     if item.code:sub(1, #low) == low and item.code ~= low then
       local cand = Candidate("en_hint", seg.start, seg._end, item.text, "EN?")
-      cand.quality = 0.2 -- Helpful hint below exact matches & valid Chinese
+      cand.quality = 0.2
       yield(cand)
       count = count + 1
       if count >= 2 then
