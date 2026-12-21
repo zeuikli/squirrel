@@ -154,10 +154,29 @@ function M.func(key, env)
     end
   end
 
-  -- Case 4: Commit corrected English (any casing!) on Space or Return
-  -- e.g. "Gihub" / "GIHUB" -> "GitHub", "Buikd" -> "build"
+  -- Helper: find unique prefix completion in hot buckets (len >= 4, no exact word clash)
+  -- Used for ZERO-Tab auto-completion on Space / Enter / EN -> zh split (avoids "GitHubub" mid-word bugs).
+  local function unique_prefix_completion(raw)
+    if not env.en_buckets or not env.en_words then return nil end
+    local low = raw:lower()
+    if #low < 4 or env.en_words[low] then return nil end
+    local arr = env.en_buckets[low:sub(1, 1)]
+    if not arr then return nil end
+    local match = nil
+    for i = 1, #arr do
+      local item = arr[i]
+      if item.code:sub(1, #low) == low then
+        if match then return nil end -- ambiguous (>1 match): do not guess
+        match = item.text
+      end
+    end
+    return match
+  end
+
+  -- Case 4: Commit corrected OR uniquely auto-completed English (any casing!) on Space or Return
+  -- e.g. "Gihub" -> "GitHub", "Buikd" -> "build", "gith" / "githu" -> "GitHub" (zero Tab!)
   if env.en_words and (kc == 0x20 or kc == 0xff0d) and inp:match("^[A-Za-z]+$") then
-    local fix = env.en_words[inp:lower()]
+    local fix = env.en_words[inp:lower()] or unique_prefix_completion(inp)
     if fix and fix ~= inp then
       ctx:clear()
       env.engine:commit_text(fix)

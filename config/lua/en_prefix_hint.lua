@@ -63,18 +63,22 @@ function M.func(input, seg, env)
   local low = input:lower()
   local arr = env.buckets[low:sub(1, 1)]
   if not arr then return end
-  local count = 0
+  local matches = {}
   for i = 1, #arr do
     local item = arr[i]
     if item.code:sub(1, #low) == low and item.code ~= low then
-      local cand = Candidate("en_hint", seg.start, seg._end, item.text, "EN?")
-      cand.quality = 0.2
-      yield(cand)
-      count = count + 1
-      if count >= 3 then
+      matches[#matches + 1] = item
+      if #matches >= 3 then
         break
       end
     end
+  end
+  local is_unique = (#low >= 4 and #matches == 1)
+  for i = 1, #matches do
+    local item = matches[i]
+    local cand = Candidate("en_hint", seg.start, seg._end, item.text, is_unique and "EN✦" or "EN?")
+    cand.quality = is_unique and 2.0 or 0.2
+    yield(cand)
   end
 end
 
