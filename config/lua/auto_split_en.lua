@@ -102,6 +102,8 @@ function M.init(env)
   env.en_buckets = buckets
   env.last_shift_ts = 0
   env.sel_len = 0
+  -- Immediately reclaim temporary init tables (seen / sorting scratch)
+  collectgarbage("collect")
 end
 
 -- Append a user-added phrase (text + raw Zhuyin code) to bopomo_onion_phrase.txt (Zhiyin/vChewing-style)

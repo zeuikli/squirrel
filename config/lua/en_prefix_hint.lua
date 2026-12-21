@@ -54,6 +54,8 @@ end
 
 function M.init(env)
   env.buckets = load_hot()
+  -- Immediately reclaim temporary init tables (seen / sorting scratch)
+  collectgarbage("collect")
 end
 
 function M.func(input, seg, env)
