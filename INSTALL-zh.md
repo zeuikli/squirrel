@@ -18,7 +18,7 @@
 
 ## 方式 A：install.sh 一鍵安裝（建議）
 
-1. 雙擊開啟 `Squirrel-stoat-1.19.0-r16-arm64.dmg`。
+1. 雙擊開啟 `Squirrel-stoat-1.19.0-r17-arm64.dmg`。
 2. 開「終端機」，把 DMG 視窗裡的 `install.sh` **拖進終端機視窗**，按 Enter。
    - 若之後常發生授權失效，改用 `install.sh --reset-permissions`（安裝完順便重設授權，見「隱私權授權」）。
 3. 腳本**每次安裝完都會自動執行 `fix-input-source.sh`**（清殘留註冊、合併重複的「鼠鬚管」列、啟用並切換），看到 `✅ 安裝完成` 與 `✅ 鼠鬚管已啟用並切換為目前輸入法`，選單列即出現單一「**鼠鬚管**」並已選用。
@@ -32,7 +32,7 @@
 ```bash
 killall Squirrel 2>/dev/null
 mv ~/Library/Input\ Methods/Squirrel.app ~/.Trash/ 2>/dev/null    # 有舊版才需要
-cp -R "/Volumes/Squirrel 鼠鬚管（r16・5304e30）/Squirrel.app" ~/Library/Input\ Methods/
+cp -R "/Volumes/Squirrel 鼠鬚管（r17・5304e30）/Squirrel.app" ~/Library/Input\ Methods/
 xattr -dr com.apple.quarantine ~/Library/Input\ Methods/Squirrel.app   # 只清隔離；不要用 xattr -cr（會破壞簽章）
 APP=~/Library/Input\ Methods/Squirrel.app/Contents/MacOS/Squirrel
 "$APP" --register-input-source
