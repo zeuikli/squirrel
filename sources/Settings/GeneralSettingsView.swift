@@ -75,6 +75,10 @@ struct GeneralSettingsView: View {
         Stepper(value: $model.terraPageSize, in: 1...10) {
           Text(String(format: NSLocalizedString("地球拼音 candidates per page: %d", comment: "Settings"), model.terraPageSize))
         }
+        Toggle(NSLocalizedString("Number keys pick candidates while browsing", comment: "Settings"), isOn: $model.numberKeySelect)
+        Text(NSLocalizedString("Press ↓ or turn the page first, then a number key picks that candidate on the page. While typing, number keys remain Zhuyin symbols and tones.", comment: "Settings"))
+          .font(.footnote)
+          .foregroundColor(.secondary)
         Toggle(NSLocalizedString("Onion select labels (⒈𝚀𝚈 ⒉𝙰𝙷 …)", comment: "Settings"), isOn: $model.onionSelectLabels)
         if model.onionSelectLabels && model.onionPageSize != 8 {
           Text(NSLocalizedString("⚠︎ Onion labels define 8 entries — set candidates per page to 8 to avoid display bugs.", comment: "Settings"))

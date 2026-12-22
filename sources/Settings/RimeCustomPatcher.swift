@@ -19,11 +19,17 @@ enum RimeCustomPatcher {
   static let beginMarker = "# >>> Squirrel Settings UI managed block — do not edit between markers <<<"
   static let endMarker = "# <<< end Squirrel Settings UI managed block >>>"
 
+  /// A value written verbatim (inline maps such as key bindings).
+  struct RawYAML {
+    let text: String
+  }
+
   /// Render a value as a YAML scalar. NSNull → `~` (YAML null), which Rime's
   /// patch mechanism interprets as "delete this node".
   static func yamlScalar(_ value: Any) -> String {
     switch value {
     case is NSNull: return "~"
+    case let raw as RawYAML: return raw.text
     case let b as Bool: return b ? "true" : "false"
     case let i as Int: return String(i)
     case let d as Double: return String(d)

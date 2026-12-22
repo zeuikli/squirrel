@@ -36,6 +36,8 @@ final class SquirrelSettingsModel: ObservableObject {
   @Published var onionPageSize: Int = 6              // 洋蔥系列 menu/page_size (effective in-schema)
   @Published var terraPageSize: Int = 5              // 地球拼音 menu/page_size (inherits Rime default 5)
   @Published var onionSelectLabels: Bool = true      // menu/alternative_select_labels keep/remove
+  // 注音的數字鍵是聲母／韻母／聲調，所以只在翻頁或移動游標挑字時（when: paging）改當選字鍵。
+  @Published var numberKeySelect: Bool = false
   // Default/active schema picker (SPEC §22): writes default.custom.yaml.
   @Published var defaultSchema: String = "bopomo_onion"
 
@@ -133,6 +135,7 @@ final class SquirrelSettingsModel: ObservableObject {
       if let v = managed["switches/@1/reset"] { defaultFullShape = v == "1" }
       if let v = managed["menu/page_size"], let n = Int(v) { onionPageSize = n }
       if managed["menu/alternative_select_labels"] != nil { onionSelectLabels = false }
+      numberKeySelect = managed[Self.numberKeyPatchKey(0)] != nil
       if let v = managed["en_hint/enabled"] { enHintEnabled = v == "true" }
       if let v = managed["en_hint/min_length"], let n = Int(v) { enHintMinLength = n }
       if let v = managed["en_hint/max_candidates"], let n = Int(v) { enHintMaxCandidates = n }
@@ -157,6 +160,10 @@ final class SquirrelSettingsModel: ObservableObject {
       }
     }
     return nil
+  }
+
+  private static func numberKeyPatchKey(_ index: Int) -> String {
+    "key_binder/bindings/@before \(index)"
   }
 
   /// Write both custom files and redeploy. Single-shot (Apply button).
@@ -193,6 +200,14 @@ final class SquirrelSettingsModel: ObservableObject {
     if !onionSelectLabels {
       // YAML null deletes the node → falls back to plain numeric labels.
       schemaSettings["menu/alternative_select_labels"] = NSNull()
+    }
+    if numberKeySelect {
+      // 每個綁定用獨立的 key：使用者手寫區已有 "key_binder/bindings/+"，同名會互相覆蓋。
+      // 只綁到每頁候選數，超出範圍的數字鍵照常輸入注音。
+      for (index, digit) in "1234567890".prefix(onionPageSize).enumerated() {
+        schemaSettings[Self.numberKeyPatchKey(index)] = RimeCustomPatcher.RawYAML(
+          text: "{ when: paging, accept: \"\(digit)\", send: \"Control+\(digit)\" }")
+      }
     }
 
     do {

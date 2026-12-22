@@ -74,6 +74,12 @@ final class SquirrelInstaller {
       return
     }
     let modesToEnable = modes.isEmpty ? [.primary] : modes
+    // 第三方輸入法要啟用「父項」，系統才會把它寫進啟用清單（Hant 預設啟用、隨父項加入）；
+    // 只要求啟用模式時，使用者按了「允許」也可能沒有寫入（靈犀注音 0c 的實測紀錄）。
+    if let bundleID = Bundle.main.bundleIdentifier, let parent = inputSources[bundleID] {
+      let error = TISEnableInputSource(parent)
+      print("Enable \(error == noErr ? "succeeds" : "fails") for input source: \(bundleID)")
+    }
     for (mode, inputSource) in getInputSource(modes: modesToEnable) {
       // Enable unconditionally. We must NOT gate on the current isEnabled flag:
       // when install.sh runs `--disable-input-source` then `--enable-input-source`
