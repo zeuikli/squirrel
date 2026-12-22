@@ -16,12 +16,19 @@
 
 ---
 
-## 方式 A：install.sh 一鍵安裝（建議）
+## 雙擊安裝（.pkg，建議）
 
-1. 雙擊開啟 `Squirrel-stoat-1.19.0-r17-arm64.dmg`。
+1. 下載 `Squirrel-stoat-1.19.0-r18-arm64.pkg`，雙擊開啟。
+2. 本安裝檔沒有 Apple 簽章與公證，第一次會被 macOS 擋下：到「系統設定 → 隱私權與安全性」最下方按「仍要打開」。
+3. 依畫面按「繼續 → 安裝」。只裝到你的帳號，不需要管理員密碼。
+4. 如果詢問是否允許「鼠鬚管」，按「允許」。選單列找不到時，到「系統設定 → 鍵盤 → 文字輸入 → 編輯 → ＋ → 繁體中文」加入；仍沒有請登出再登入。
+
+## 方式 A：install.sh 一鍵安裝（DMG）
+
+1. 雙擊開啟 `Squirrel-stoat-1.19.0-r18-arm64.dmg`。
 2. 開「終端機」，把 DMG 視窗裡的 `install.sh` **拖進終端機視窗**，按 Enter。
    - 若之後常發生授權失效，改用 `install.sh --reset-permissions`（安裝完順便重設授權，見「隱私權授權」）。
-3. 腳本**每次安裝完都會自動執行 `fix-input-source.sh`**（清殘留註冊、合併重複的「鼠鬚管」列、啟用並切換），看到 `✅ 安裝完成` 與 `✅ 鼠鬚管已啟用並切換為目前輸入法`，選單列即出現單一「**鼠鬚管**」並已選用。
+3. 腳本**每次安裝完都會自動執行 `fix-input-source.sh`**（刪除全部鼠鬚管項目與舊註冊，再加回單一項目並切換），看到 `✅ 安裝完成` 與 `✅ 鼠鬚管已啟用並切換為目前輸入法`，選單列即出現單一「**鼠鬚管**」並已選用。
 4. **首次切換會自動部署詞庫（一次性，約 1–2 分鐘）**，完成時有系統通知；之後皆為秒級。
 5. 完成下方「首次設定」。
 
@@ -32,7 +39,7 @@
 ```bash
 killall Squirrel 2>/dev/null
 mv ~/Library/Input\ Methods/Squirrel.app ~/.Trash/ 2>/dev/null    # 有舊版才需要
-cp -R "/Volumes/Squirrel 鼠鬚管（r17・5304e30）/Squirrel.app" ~/Library/Input\ Methods/
+cp -R "/Volumes/Squirrel 鼠鬚管（r18・5304e30）/Squirrel.app" ~/Library/Input\ Methods/
 xattr -dr com.apple.quarantine ~/Library/Input\ Methods/Squirrel.app   # 只清隔離；不要用 xattr -cr（會破壞簽章）
 APP=~/Library/Input\ Methods/Squirrel.app/Contents/MacOS/Squirrel
 "$APP" --register-input-source
@@ -104,7 +111,7 @@ open ~/Library/Input\ Methods/Squirrel.app
 |------|------|
 | 選單列沒有鼠鬚管／沒切過去 | 執行 DMG 內 `fix-input-source.sh`（清殘留註冊 → 啟用 → 切換 → 驗證）；仍沒有就**登出再登入**一次 |
 | 完全打不出字 | 看 `~/Library/Rime/default.custom.yaml` 的 `schema_list` 是否列了本版沒有的方案（只應有 `bopomo_onion` 等）；刪掉該檔（或還原）後右鍵輸入法 → 重新部署 |
-| 輸入法選單／鍵盤設定出現多個重複「鼠鬚管」 | 執行 `fix-input-source.sh`（最後會重啟 TextInputMenuAgent，重複列會合併成一個；腳本會自動關閉「系統設定」；它自己快取舊清單，重新開啟才會刷新）；仍有再登出登入 |
+| 輸入法選單／鍵盤設定出現多個重複「鼠鬚管」（可能數百個） | 執行 `fix-input-source.sh`：會刪掉偏好設定裡全部鼠鬚管項目再加回一個（舊版腳本寫入的殘留一併清除），並關閉「系統設定」（重新開啟才會刷新）；仍有再登出登入 |
 | 按右 ⌥ 完全沒反應 | Preferences → Voice 看權限是否全綠；輔助使用未授權則開啟 |
 | 權限開了又自動關閉 | 見上方「隱私權授權」：Reset & re-grant permissions |
 | VSCode/Electron app 沒上字 | 需「輔助使用」權限才能自動貼上；於 Preferences → Voice 確認該權限為 ✓ |
